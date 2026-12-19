@@ -1,0 +1,13 @@
+{
+  "alert_patterns": [
+    "#PROBLEM\\b",
+    "🔴",
+    "\\bALERT\\b",
+    "\\bCRITICAL\\b",
+    "\\bDOWN\\b",
+    "\\bFAILED\\b"
+  ],
+  "ignore_patterns": [
+    "#OK\\b|🟢|\\bRESOLVED\\b"
+  ]
+}

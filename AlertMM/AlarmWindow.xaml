@@ -1,0 +1,38 @@
+<Window x:Class="AlertMM.AlarmWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Тревога AlertMM">
+    <Grid Background="{ThemeResource DashboardBackground}" PreviewKeyDown="OnPreviewKeyDown">
+        <Border Background="{ThemeResource DashboardPanel}" CornerRadius="24" Padding="30" Margin="28"
+                MaxWidth="840" MaxHeight="650" VerticalAlignment="Center">
+            <Grid RowSpacing="20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xEA8F;" Foreground="{ThemeResource AlarmAccent}" FontSize="15"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="ALERTMM" CharacterSpacing="150" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource AlarmAccent}" />
+                    </StackPanel>
+                    <TextBlock x:Name="AlarmTitle" FontSize="35" FontWeight="SemiBold" TextWrapping="Wrap"
+                               AutomationProperties.HeadingLevel="Level1" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="340">
+                    <TextBlock x:Name="AlarmMessage" FontSize="24" TextWrapping="Wrap" />
+                </ScrollViewer>
+                <StackPanel Grid.Row="2" Spacing="8">
+                    <TextBlock x:Name="AudioStatus" TextWrapping="Wrap" Foreground="{ThemeResource AlarmAccent}"
+                               Visibility="Collapsed" />
+                    <TextBlock x:Name="QueueStatus" Foreground="{ThemeResource DashboardMuted}" Visibility="Collapsed" />
+                    <Button x:Name="AcknowledgeButton" Padding="18,10" CornerRadius="9" FontSize="17"
+                            Background="{ThemeResource DashboardActionFill}" Foreground="{ThemeResource DashboardActionText}"
+                            Content="Подтвердить (пробел)" Click="OnAcknowledgeClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

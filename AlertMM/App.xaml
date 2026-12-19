@@ -1,0 +1,41 @@
+<Application x:Class="AlertMM.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="DashboardBackground" Color="#100D1C" />
+                    <SolidColorBrush x:Key="DashboardPanel" Color="#1D172D" />
+                    <SolidColorBrush x:Key="DashboardMuted" Color="#BEB5D3" />
+                    <SolidColorBrush x:Key="DashboardAccent" Color="#C8B9FF" />
+                    <SolidColorBrush x:Key="DashboardActionFill" Color="#B5A2FF" />
+                    <SolidColorBrush x:Key="DashboardActionText" Color="#201638" />
+                    <SolidColorBrush x:Key="AlarmAccent" Color="#FFA0AD" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#B5A2FF" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#C4B5FF" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#A18AF3" />
+                    <LinearGradientBrush x:Key="DashboardSky" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#1A1333" Offset="0" />
+                        <GradientStop Color="#322050" Offset="0.61" />
+                        <GradientStop Color="#673F68" Offset="1" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="DashboardBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DashboardPanel" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DashboardSky" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DashboardMuted" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="DashboardAccent" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="DashboardActionFill" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="DashboardActionText" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AlarmAccent" Color="{ThemeResource SystemColorHotlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,85 @@
+using AlertMM.Core;
+
+int checks = 0;
+void Check(bool passed, string name)
+{
+    if (!passed) throw new InvalidOperationException(name);
+    checks++;
+}
+
+var now = DateTimeOffset.UtcNow;
+var tracker = new NotificationTracker(now);
+var key = new NotificationKey(7, now);
+Check(!tracker.ShouldInspect(new(7, now.AddTicks(-1))), "Ignore pre-start notifications");
+Check(tracker.ShouldInspect(key), "Inspect a new notification");
+Check(tracker.ShouldInspect(key), "Retry after a failed read");
+tracker.MarkInspected(key);
+Check(!tracker.ShouldInspect(key), "Skip an inspected notification");
+Check(tracker.ShouldInspect(new(7, now.AddTicks(1))), "Inspect a reused ID with a new timestamp");
+
+string? Id(string text) => AlertEventDetails.FromNotification("", text).EventId;
+const string problem = "🔴 Alert\nStatus: #PROBLEM\nEvent ID: 42";
+const string recovery = "🟢 Alert Problem started Status: #Resolved Event ID: 42";
+Check(Id(problem) == "42" && Id(recovery) == "42", "Extract multiline and flattened IDs");
+Check(!AlertEventDetails.IsRecovery(problem) && AlertEventDetails.IsRecovery(recovery), "Separate event phases");
+Check(Id("Event ID: 4…") is null && Id("Event ID: 4 ...") is null, "Reject truncated IDs");
+Check(Id("Event ID: 1 Event ID: 2") is null && Id("Event ID: 1 Event ID: 1") == "1", "Reject conflicting IDs");
+foreach (bool telegram in new[] { true, false })
+{
+    var alarms = new CrossSourceAlarmTracker();
+    Check(alarms.Register("42", false, telegram, "first") is null, "First alarm");
+    Check(alarms.Register("42", false, !telegram, "second") == "first", "Suppress a cross-source duplicate");
+    Check(alarms.Register("42", false, telegram, "first") is null, "Allow same-source repeats");
+    Check(alarms.Register("42", true, !telegram, "second") is null, "Allow recovery");
+    Check(alarms.Register("42", true, telegram, "first") == "second", "Deduplicate recovery independently");
+}
+
+var temp = Directory.CreateTempSubdirectory("AlertMM.Checks-");
+try
+{
+    var journal = new NotificationJournal(temp.FullName);
+    var padding = new string('x', 4100);
+    foreach (string body in new[] { $"{padding}\nEvent ID: 42\nStatus: RESOLVED", $"Event ID: 1\n{padding}\nEvent ID: 2" })
+    {
+        var details = AlertEventDetails.FromNotification("", body);
+        journal.Append(new(now, "Telegram", "Alert", body, "started", details, JournalEntryKind.AlarmStarted));
+    }
+    var entries = journal.ReadRecent();
+    Check(Id(entries[0].Body) == "1" && entries[0].GetAlarmDetails().EventId is null, "Keep ambiguous IDs after clipping");
+    Check(Id(entries[1].Body) is null && entries[1].GetAlarmDetails().EventId == "42", "Keep IDs beyond the clip");
+    Check(!AlertEventDetails.IsRecovery(entries[1].Body) && entries[1].Recovery == true, "Keep recovery status after clipping");
+    Check((entries[0] with { Details = null }).GetAlarmDetails().EventId == "1", "Read legacy entries without details");
+
+    string path = Path.Combine(temp.FullName, "config.json");
+    File.Copy(Path.Combine(AppContext.BaseDirectory, "config.json"), path);
+    var config = MonitorConfig.Load(path);
+    Check(!config.HasWebHosts && !config.SiteMonitor.Enabled && config.SiteMonitor.Url == "", "No default domain");
+    try
+    {
+        (config.SiteMonitor with { Enabled = true }).Validate();
+        throw new InvalidOperationException("Site checks require a URL");
+    }
+    catch (InvalidDataException) { }
+    Check(config.EvaluateNotification("", problem).IsAlert, "Mattermost problem rule");
+    Check(config.EvaluateTelegramNotification("", "ALERT").IsAlert, "Telegram alert rule");
+    foreach (string marker in new[] { "#OK", "🟢", "RESOLVED" })
+        Check(config.EvaluateNotification("", $"ALERT {marker}").Kind == RuleDecisionKind.Ignored, $"Ignore {marker}");
+
+    string settings = Path.Combine(temp.FullName, MonitorConfig.SettingsFileName);
+    File.WriteAllText(settings, """{"sources":{"mattermost_web_hosts":["chat.example.org"]}}""");
+    config = MonitorConfig.Load(path);
+    Check(config.GetMattermostWebHost(["Title", "Body", "chat.example.org"]) == "chat.example.org", "Allow configured host");
+    Check(config.GetMattermostWebHost(["Title", "Body", "chat.example.org.invalid"]) is null, "Reject similar host");
+
+    File.WriteAllText(settings, """{"site_monitor":{"url":"https://mm.example.org/"}}""");
+    config = MonitorConfig.Load(path);
+    Check(config.GetMattermostWebHost(["Title", "Body", "mm.example.org"]) == "mm.example.org" &&
+        config.GetMattermostWebHost(["Title", "Body", "chat.example.org"]) is null, "Infer only the site monitor host");
+    File.WriteAllText(settings, """{"site_monitor":{"url":"https://mm.example.org/"},"sources":{"mattermost_web_hosts":[]}}""");
+    Check(!MonitorConfig.Load(path).HasWebHosts, "An explicit empty list disables host inference");
+}
+finally
+{
+    temp.Delete(recursive: true);
+}
+Console.WriteLine($"{checks} checks passed.");

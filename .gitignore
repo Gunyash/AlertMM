@@ -1,0 +1,26 @@
+bin/
+obj/
+AppPackages/
+.vs/
+*.user
+output/
+tmp/
+
+# Local rules, Telegram credentials and signing material
+/local/
+config.json
+!AlertMM/config.json
+monitor-settings.json
+telegram-rules/
+secrets*.json
+*.session*
+*.log*
+*.jsonl
+*.bak
+*.db
+*.key
+*.pem
+*.pfx
+*.p12
+*.msix
+*.zip
