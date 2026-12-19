@@ -18,6 +18,9 @@ if (Test-Path -LiteralPath $releasePath) {
     throw "A release for version $($identity.Version) already exists. Increase the version in Package.appxmanifest before publishing a new build."
 }
 
+& dotnet run --project (Join-Path $root 'tests\AlertMM.Checks.csproj') -c Release
+if ($LASTEXITCODE -ne 0) { throw 'AlertMM checks failed.' }
+
 if (-not $PackagePath) {
     & dotnet build $project -c Release -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true -p:DebugType=None -p:DebugSymbols=false
     if ($LASTEXITCODE -ne 0) { throw 'The MSIX build failed.' }

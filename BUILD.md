@@ -32,7 +32,7 @@ dotnet build .\AlertMM\AlertMM.csproj -c Release -p:Platform=x64 -p:GenerateAppx
 
 ## Архив для коллег
 
-Перед сборкой запустите [автоматические проверки](#проверка). Для первого выпуска откройте PowerShell в корне проекта и создайте архив с новым сертификатом подписи.
+Скрипт запускает [автоматические проверки](#проверка) перед сборкой и останавливается при ошибке. Для первого выпуска откройте PowerShell в корне проекта и создайте архив с новым сертификатом подписи.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\New-Release.ps1 -CreateSigningCertificate
