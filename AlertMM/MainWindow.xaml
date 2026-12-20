@@ -154,28 +154,28 @@
 
         <ScrollViewer x:Name="SettingsPage" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel Margin="24,16" Spacing="12" MaxWidth="1280">
-                <Border Style="{StaticResource PanelFrame}">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Оформление" Style="{StaticResource SectionHeading}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                            <ComboBox x:Name="ThemeChoice" HorizontalAlignment="Stretch" MaxWidth="320"
+                <Border Style="{StaticResource PanelFrame}" Padding="16,8">
+                    <Grid x:Name="AppearanceRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="20">
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <TextBlock Text="Тема" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <ComboBox x:Name="ThemeChoice" Width="156" VerticalAlignment="Center"
                                       AutomationProperties.Name="Тема оформления">
                                 <ComboBoxItem Content="Классическая" />
                                 <ComboBoxItem Content="Радар" />
                                 <ComboBoxItem Content="ASCII" />
                                 <ComboBoxItem Content="Зима" />
                             </ComboBox>
-                            <ToggleSwitch x:Name="MotionSwitch" Grid.Column="1" OnContent="Анимация" OffContent="Анимация"
+                            <ToggleSwitch x:Name="MotionSwitch" OnContent="Анимация" OffContent="Анимация"
                                           AutomationProperties.Name="Анимация фона" />
-                        </Grid>
-                        <TextBlock x:Name="ThemeHint" Foreground="{ThemeResource DashboardMuted}" TextWrapping="Wrap"/>
-                        <Grid x:Name="StrengthRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                        </StackPanel>
+                        <Grid x:Name="StrengthRow" Grid.Column="1" MaxWidth="400" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                             <TextBlock Text="Интенсивность" VerticalAlignment="Center"/>
                             <Slider x:Name="Strength" Grid.Column="1" Minimum="10" Maximum="100" StepFrequency="5"
+                                    VerticalAlignment="Center"
                                     AutomationProperties.Name="Интенсивность эффектов" />
                             <TextBlock x:Name="StrengthLabel" Grid.Column="2" Width="44" TextAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
                 </Border>
                 <Border Style="{StaticResource PanelFrame}">
                     <StackPanel Spacing="12">

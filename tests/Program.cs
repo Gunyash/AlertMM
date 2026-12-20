@@ -91,6 +91,11 @@ finally
 }
 checks += ProxyChecks.Run();
 checks += ConfigPathChecks.Run();
+foreach (var (width, height) in new[] { (1175, 850), (3840, 2160), (580, 960) })
+{
+    var (cols, rows) = Appearance.AsciiGrid(width, height);
+    Check(cols * rows < 800 && rows >= 18 && Math.Abs(width / (double)cols - height / (double)rows) < 5, "ASCII covers the full viewport");
+}
 var classic = Appearance.Restore(null, null, null);
 Check(classic == new Appearance(DashboardTheme.Classic, true, 60) && !classic.Animate(true, false, true, false), "Static default");
 Check(Appearance.Restore(99, false, 130) == new Appearance(DashboardTheme.Classic, false, 100), "Unknown theme and intensity");

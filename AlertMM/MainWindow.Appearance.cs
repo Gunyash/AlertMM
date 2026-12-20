@@ -3,7 +3,6 @@ using AlertMM.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
@@ -20,11 +19,9 @@ public sealed partial class MainWindow
     private readonly AccessibilitySettings _access = new();
     private readonly SolidColorBrush _ink = new();
     private Appearance _look;
-    private Point _cursor = new(-500, -500);
     private double _time, _pulse = -2;
     private readonly List<(FrameworkElement Node, double X, double Y, double Depth)> _stars = [];
-    private Line? _sweep;
-    private readonly PointerEventHandler _motionHandler;
+    private Ellipse? _echo;
 
     private void InitializeAppearance()
     {
@@ -47,8 +44,6 @@ public sealed partial class MainWindow
         ThemeChoice.SelectionChanged += (_, _) => ChangeAppearance();
         MotionSwitch.Toggled += (_, _) => ChangeAppearance();
         Strength.ValueChanged += (_, _) => ChangeAppearance();
-        Root.AddHandler(UIElement.PointerMovedEvent, _motionHandler, true);
-        Root.PointerExited += (_, _) => _cursor = new(-500, -500);
         Sky.SizeChanged += (_, _) => BuildScene();
         TraceBand.SizeChanged += (_, _) => DrawSignal();
         _frames.Tick += OnFrame;
@@ -58,16 +53,10 @@ public sealed partial class MainWindow
         ApplyAppearance();
     }
 
-    private void TrackCursor(object sender, PointerRoutedEventArgs args)
-    {
-        if (_frames.IsEnabled) _cursor = args.GetCurrentPoint(Sky).Position;
-    }
-
     private void StopAppearance()
     {
         _frames.Stop();
         _frames.Tick -= OnFrame;
-        Root.RemoveHandler(UIElement.PointerMovedEvent, _motionHandler);
         AppWindow.Changed -= OnDisplayChanged;
         Root.ActualThemeChanged -= OnSystemThemeChanged;
         Activated -= CheckMotionSettings;
@@ -110,18 +99,16 @@ public sealed partial class MainWindow
     private void ApplyAppearance()
     {
         if (_closed) return;
-        var (background, panel, accent, hint) = _look.Theme switch
+        var (background, panel, accent) = _look.Theme switch
         {
-            DashboardTheme.Radar => (0x0B1519, 0x16282E, 0x63E1CD, "Радар следует за курсором. При новом сообщении по верхней панели проходит волна."),
-            DashboardTheme.Ascii => (0x101510, 0x1C261E, 0xBCED8C, "Символы рядом с курсором меняются и складываются в светлый след."),
-            DashboardTheme.Winter => (0x0C1426, 0x1A2942, 0xACDFFF, "Снежинки разлетаются в стороны при движении курсора."),
-            _ => (0x14181E, 0x1E242C, 0x91CAFF, "Спокойный графитовый фон без эффектов.")
+            DashboardTheme.Radar => (0x0B1519, 0x16282E, 0x63E1CD),
+            DashboardTheme.Ascii => (0x101510, 0x1C261E, 0xBCED8C),
+            DashboardTheme.Winter => (0x0C1426, 0x1A2942, 0xACDFFF),
+            _ => (0x14181E, 0x1E242C, 0x91CAFF)
         };
         bool classic = _look.Theme == DashboardTheme.Classic;
         bool contrast = _contrast = _access.HighContrast;
         _systemMotion = _ui.AnimationsEnabled;
-        ThemeHint.Text = contrast ? "В режиме высокой контрастности фон отключён." :
-            !classic && !_ui.AnimationsEnabled ? "Анимация отключена в параметрах Windows." : hint;
         StrengthRow.Visibility = classic ? Visibility.Collapsed : Visibility.Visible;
         Strength.IsEnabled = !contrast;
         MotionSwitch.IsEnabled = !classic && !contrast && _ui.AnimationsEnabled;
@@ -135,7 +122,6 @@ public sealed partial class MainWindow
         var font = new FontFamily(_look.Theme == DashboardTheme.Ascii ? "Consolas" : "Segoe UI Variable");
         LatestText.FontFamily = TelegramLatestText.FontFamily = font;
         SignalTrace.Stroke = _ink;
-        _cursor = new(-500, -500);
         _pulse = -2;
         BuildScene();
         UpdateFrames();
@@ -175,7 +161,7 @@ public sealed partial class MainWindow
     {
         Sky.Children.Clear();
         _stars.Clear();
-        _sweep = null;
+        _echo = null;
         double w = Sky.ActualWidth, h = Sky.ActualHeight;
         bool active = !_closed && _look.Theme != DashboardTheme.Classic && !_access.HighContrast;
         SignalTrace.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
@@ -189,20 +175,35 @@ public sealed partial class MainWindow
                 Sky.Children.Add(new Line { X1 = x, X2 = x, Y2 = h, Stroke = _ink, Opacity = .19 });
             for (int y = 0; y < h; y += 44)
                 Sky.Children.Add(new Line { Y1 = y, Y2 = y, X2 = w, Stroke = _ink, Opacity = .19 });
-            for (int d = 96; d <= 480; d += 96)
+            double radius = Math.Min(w, h) * .55;
+            double cx = w - radius * .48, cy = h - radius * .48;
+            for (int i = 1; i <= 6; i++)
             {
-                var ring = new Ellipse { Width = d, Height = d, Stroke = _ink, Opacity = .58 - d / 1200.0, RenderTransform = new TranslateTransform() };
+                double r = radius * i / 6;
+                var ring = new Ellipse { Width = 2*r, Height = 2*r, Stroke = _ink, Opacity = .48 };
+                Canvas.SetLeft(ring, cx - r);
+                Canvas.SetTop(ring, cy - r);
                 Sky.Children.Add(ring);
-                _stars.Add((ring, 0, 0, d));
             }
-            _sweep = new Line { Stroke = _ink, StrokeThickness = 2, Opacity = .74 };
-            Sky.Children.Add(_sweep);
+            for (int i = 0; i < 72; i++)
+            {
+                double angle = i * Math.Tau / 72;
+                double dx = radius * Math.Cos(angle), dy = radius * Math.Sin(angle);
+                double start = i % 9 == 0 ? 0 : i % 3 == 0 ? .94 : .975;
+                Sky.Children.Add(new Line { X1 = cx + start*dx, Y1 = cy + start*dy,
+                    X2 = cx + dx, Y2 = cy + dy, Stroke = _ink, Opacity = .52 });
+            }
+            _echo = new Ellipse { Width = radius*2, Height = radius*2, Stroke = _ink, StrokeThickness = 4,
+                RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform() };
+            Canvas.SetLeft(_echo, cx - radius);
+            Canvas.SetTop(_echo, cy - radius);
+            Sky.Children.Add(_echo);
         }
         else
         {
             bool snow = _look.Theme == DashboardTheme.Winter;
-            int columns = Math.Max(1, (int)(w / 32));
-            int count = snow ? (int)Math.Clamp(w * h / 4800, 55, 240) : Math.Min(720, columns * (int)(h / 32));
+            var (columns, rows) = Appearance.AsciiGrid(w, h);
+            int count = snow ? (int)Math.Clamp(w * h / 4800, 55, 240) : columns * rows;
             for (int i = 0; i < count; i++)
             {
                 double z = random.NextDouble();
@@ -213,8 +214,8 @@ public sealed partial class MainWindow
                 node.RenderTransform = new TranslateTransform();
                 AutomationProperties.SetAccessibilityView(node, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
                 Sky.Children.Add(node);
-                _stars.Add((node, snow ? random.NextDouble() * w : 12 + i % columns * 32,
-                    snow ? random.NextDouble() * h : 8 + i / columns * 32, z));
+                _stars.Add((node, snow ? random.NextDouble() * w : (i % columns + .5) * w / columns - 4,
+                    snow ? random.NextDouble() * h : (i / columns + .5) * h / rows - 9, z));
             }
         }
         DrawScene();
@@ -222,49 +223,32 @@ public sealed partial class MainWindow
 
     private void DrawScene()
     {
-        double w = Sky.ActualWidth, h = Sky.ActualHeight;
-        double cx = _cursor.X, cy = _cursor.Y;
-        if (_sweep is not null)
+        double h = Sky.ActualHeight;
+        if (_echo is not null)
         {
-            if (cx < 0) { cx = w * .73; cy = h * .44; }
-            _sweep.X1 = cx;
-            _sweep.Y1 = cy;
-            _sweep.X2 = cx + 240 * Math.Cos(_time);
-            _sweep.Y2 = cy + 240 * Math.Sin(_time);
+            double phase = _time % 8 / 2.8;
+            var scale = (ScaleTransform)_echo.RenderTransform;
+            scale.ScaleX = scale.ScaleY = Math.Min(1, phase);
+            _echo.Opacity = _look.Motion && _systemMotion && phase < 1 ? Math.Sin(phase * Math.PI) : 0;
         }
         foreach (var (node, x, y, z) in _stars)
         {
             var move = (TranslateTransform)node.RenderTransform;
-            if (_sweep != null)
+            if (_look.Theme == DashboardTheme.Winter)
             {
-                move.X = cx - z / 2;
-                move.Y = cy - z / 2;
-                continue;
-            }
-            bool snow = _look.Theme == DashboardTheme.Winter;
-            double px = snow ? x + Math.Sin(_time * .7 + y) * 16 : x;
-            double py = snow ? (y + _time * (16 + z * 34)) % (h + 24) - 24 : y;
-            double dx = px - cx, dy = py - cy;
-            double distance = Math.Sqrt(dx * dx + dy * dy);
-            double near = Math.Max(0, 1 - distance / 170);
-            if (snow)
-            {
-                double push = near * near * 90 * Power / Math.Max(1, distance);
-                move.X = px + dx * push;
-                move.Y = py + dy * push;
+                move.X = x + Math.Sin(_time * .7 + y) * 16;
+                move.Y = (y + _time * (16 + z * 34)) % (h + 24) - 24;
                 node.Opacity = .36 + .62 * z;
             }
             else
             {
-                if (near > 0 || _time == 0)
-                {
-                    var glyph = (TextBlock)node;
-                    char value = Glyphs[(int)(z * 100 + _time * 6 + distance / 26) % Glyphs.Length];
-                    if (glyph.Text[0] != value) glyph.Text = value.ToString();
-                }
-                node.Opacity = .12 + z * .22 + near * .65;
+                double phase = (_time * .14 + z) % 1;
+                var glyph = (TextBlock)node;
+                char value = Glyphs[(int)(z * 100 + Math.Floor(_time * .14 + z)) % Glyphs.Length];
+                if (glyph.Text[0] != value) glyph.Text = value.ToString();
+                node.Opacity = .18 + z * .18 + .42 * Math.Max(0, 1 - phase * 10);
                 move.X = x;
-                move.Y = y - near * Power * 10;
+                move.Y = y;
             }
         }
         DrawSignal();
@@ -278,14 +262,15 @@ public sealed partial class MainWindow
             SignalTrace.Points = new PointCollection();
             return;
         }
-        double age = _time - _pulse;
-        double center = age < 1.2 ? age / 1.2 : _cursor.X >= 0 ? Math.Clamp(_cursor.X / Math.Max(1, Sky.ActualWidth), .1, .9) : .5;
+        double boost = Math.Max(0, 1 - (_time - _pulse) / 1.5);
         var points = new PointCollection();
-        for (int i = 0; i <= 96; i++)
+        for (int i = 0; i <= 160; i++)
         {
-            double t = i / 96.0, dx = (t - center) * 16;
-            double wave = Math.Exp(-dx * dx * .45) * Math.Sin(dx * 4);
-            points.Add(new Point(t * w, h * (.5 - wave * (age < 1.2 ? .46 : .33))));
+            double t = i / 160.0;
+            double phase = t * Math.Tau;
+            double wave = .7 * Math.Sin(phase * 3 - _time * 2.6) + .3 * Math.Sin(phase * 5 + _time * 1.8);
+            double amplitude = Math.Sin(Math.PI * t) * (.22 + .22 * boost);
+            points.Add(new Point(t * w, h * (.5 - wave * amplitude)));
         }
         SignalTrace.Points = points;
         SignalTrace.Opacity = .28 + Power * .7;

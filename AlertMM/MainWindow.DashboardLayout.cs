@@ -36,6 +36,11 @@ public sealed partial class MainWindow
         Grid.SetColumn(BrightnessCard, wide ? 1 : 0);
         Grid.SetRow(BrightnessCard, wide ? 0 : 1);
 
+        bool compact = width < 820;
+        Grid.SetColumn(StrengthRow, compact ? 0 : 1);
+        Grid.SetRow(StrengthRow, compact ? 1 : 0);
+        Grid.SetColumnSpan(StrengthRow, compact ? 2 : 1);
+        AppearanceRow.RowSpacing = compact && StrengthRow.Visibility == Visibility.Visible ? 4 : 0;
         ConfigActions.Orientation = width >= 720 ? Orientation.Horizontal : Orientation.Vertical;
         ToolActions.Orientation = width >= 540 ? Orientation.Horizontal : Orientation.Vertical;
         BrightnessActions.Orientation = (wide ? width / 2 : width) >= 432 ? Orientation.Horizontal : Orientation.Vertical;

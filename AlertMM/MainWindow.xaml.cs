@@ -26,7 +26,6 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
-        _motionHandler = TrackCursor;
         InitializeComponent();
         SizeForDisplay();
         string localFolder = GetLocalFolder();
