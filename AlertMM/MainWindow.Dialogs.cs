@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         });
         dialog.PrimaryButtonText = "Проверить";
         dialog.SecondaryButtonText = "Проверить конфиг";
-        dialog.SecondaryButtonClick += (_, click) =>
+        dialog.SecondaryButtonClick += async (_, click) =>
         {
             click.Cancel = true;
             try
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
                     result.Text = "Конфиг чата корректен.";
                     return;
                 }
-                var config = MonitorConfig.Load(_configPath, AppContext.BaseDirectory);
+                var config = await ReadCommonRulesAsync(_externalRulesPath);
                 result.Text = config.SoundWarning is { } warning ? $"Правила корректны. {warning}" : "Конфиг корректен. Звуковой файл доступен.";
             }
             catch (Exception exception) when (IsConfigError(exception))
@@ -67,7 +67,7 @@ public sealed partial class MainWindow
                 result.Text = $"Ошибка конфига. {exception.Message}";
             }
         };
-        dialog.PrimaryButtonClick += (_, click) =>
+        dialog.PrimaryButtonClick += async (_, click) =>
         {
             click.Cancel = true;
             try
@@ -85,13 +85,13 @@ public sealed partial class MainWindow
                     {
                         TelegramChatRuleMode.AnyMessage => new(RuleDecisionKind.Alert),
                         TelegramChatRuleMode.CustomRules => ReadTelegramChatRules(chatId).EvaluateTelegramNotification(title, alert.Text),
-                        _ => MonitorConfig.Load(_configPath, AppContext.BaseDirectory)
+                        _ => (await ReadCommonRulesAsync(_externalRulesPath))
                             .EvaluateTelegramNotification(title, alert.Text)
                     };
                 }
                 else
                 {
-                    var config = MonitorConfig.Load(_configPath, AppContext.BaseDirectory);
+                    var config = await ReadCommonRulesAsync(_externalRulesPath);
                     decision = source.SelectedIndex == 1 ? config.EvaluateTelegramPastedAlert(alert.Text) : config.EvaluatePastedAlert(alert.Text);
                 }
                 result.Text = decision.Kind switch
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
         var config = _monitor.Config;
         var path = new TextBlock
         {
-            Text = config?.SoundPath ?? "Загрузите корректный config.json, чтобы сменить звук.",
+            Text = config?.SoundPath ?? "Загрузите файл правил, чтобы сменить звук",
             TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
         };
         var status = new TextBlock
@@ -155,7 +155,9 @@ public sealed partial class MainWindow
 
             if (soundPath is not null)
             {
-                ApplyConfig(MonitorConfig.SaveSoundPath(_configPath, soundPath, AppContext.BaseDirectory));
+                var updated = MonitorConfig.SaveSoundPath(_defaultConfigPath, soundPath, AppContext.BaseDirectory, _externalRulesPath);
+                ++_configRevision;
+                ApplyConfig(updated);
                 DetailText.Text = "Звук тревоги сохранён. Его можно проверить кнопкой «Проверить тревогу».";
                 Log("INFO", "audio.configured", "Звук тревоги изменён.");
             }

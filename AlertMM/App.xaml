@@ -9,31 +9,28 @@
             </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="DashboardBackground" Color="#100D1C" />
-                    <SolidColorBrush x:Key="DashboardPanel" Color="#1D172D" />
-                    <SolidColorBrush x:Key="DashboardMuted" Color="#BEB5D3" />
-                    <SolidColorBrush x:Key="DashboardAccent" Color="#C8B9FF" />
-                    <SolidColorBrush x:Key="DashboardActionFill" Color="#B5A2FF" />
-                    <SolidColorBrush x:Key="DashboardActionText" Color="#201638" />
-                    <SolidColorBrush x:Key="AlarmAccent" Color="#FFA0AD" />
-                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#B5A2FF" />
-                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#C4B5FF" />
-                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#A18AF3" />
-                    <LinearGradientBrush x:Key="DashboardSky" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#1A1333" Offset="0" />
-                        <GradientStop Color="#322050" Offset="0.61" />
-                        <GradientStop Color="#673F68" Offset="1" />
-                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="DashboardBackground" Color="#14181E" />
+                    <SolidColorBrush x:Key="DashboardPanel" Color="#1E242C" />
+                    <SolidColorBrush x:Key="DashboardLine" Color="#16FFFFFF" />
+                    <SolidColorBrush x:Key="DashboardMuted" Color="#B0BDCD" />
+                    <SolidColorBrush x:Key="DashboardAccent" Color="#91CAFF" />
+                    <SolidColorBrush x:Key="DashboardActionFill" Color="#91CAFF" />
+                    <SolidColorBrush x:Key="DashboardActionText" Color="#101B29" />
+                    <SolidColorBrush x:Key="AlarmAccent" Color="#FF9DA7" />
+                    <SolidColorBrush x:Key="WarningAccent" Color="#F3C37A" />
+                    <SolidColorBrush x:Key="SuccessAccent" Color="#79DDB3" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="DashboardBackground" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="DashboardPanel" Color="{ThemeResource SystemColorWindowColor}" />
-                    <SolidColorBrush x:Key="DashboardSky" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DashboardLine" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="DashboardMuted" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="DashboardAccent" Color="{ThemeResource SystemColorHotlightColor}" />
                     <SolidColorBrush x:Key="DashboardActionFill" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="DashboardActionText" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="AlarmAccent" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="WarningAccent" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="SuccessAccent" Color="{ThemeResource SystemColorWindowTextColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

@@ -7,7 +7,7 @@ public sealed partial class MainWindow
     private TelegramAccountSettings? _telegramRuleAccount;
     private readonly Dictionary<string, MonitorConfig> _telegramChatRules = new(StringComparer.Ordinal);
 
-    private string GetTelegramChatRulesPath(string chatId)
+    private static string GetTelegramChatRulesPath(string chatId)
     {
         string[] parts = chatId.Split(':');
         if (parts.Length != 2 || parts[0] is not ("user" or "chat" or "channel") ||
@@ -16,7 +16,7 @@ public sealed partial class MainWindow
             throw new InvalidDataException("Некорректный идентификатор чата Telegram.");
         }
 
-        return Path.Combine(Path.GetDirectoryName(_configPath)!, "telegram-rules", $"{parts[0]}-{parts[1]}.json");
+        return Path.Combine(GetLocalFolder(), "telegram-rules", $"{parts[0]}-{parts[1]}.json");
     }
 
     private string EnsureTelegramChatRulesFile(string chatId)

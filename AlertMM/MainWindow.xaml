@@ -1,264 +1,233 @@
 <Window x:Class="AlertMM.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:AlertMM"
         Title="AlertMM — монитор сообщений">
-    <Grid Background="{ThemeResource DashboardBackground}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <Grid x:Name="Root" Background="{ThemeResource DashboardBackground}" RowDefinitions="Auto,Auto,*,Auto"
+          Loaded="OnLoaded" SizeChanged="OnDashboardSizeChanged">
+        <Grid.Resources>
+            <Style x:Key="PanelFrame" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource DashboardPanel}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DashboardLine}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+            <Style x:Key="SectionHeading" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+        </Grid.Resources>
         <Grid x:Name="DashboardTitleBar" Height="36" Background="{ThemeResource DashboardBackground}">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="22,0,0,0" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xEA8F;" FontSize="14" Foreground="{ThemeResource DashboardAccent}"
-                          AutomationProperties.AccessibilityView="Raw" />
-                <TextBlock Text="AlertMM" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock x:Name="AppVersionText" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{ThemeResource DashboardMuted}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="24,0,0,0" VerticalAlignment="Center">
+                <FontIcon Glyph="&#xEA8F;" FontSize="16" Foreground="{ThemeResource DashboardAccent}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Text="AlertMM" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="AppVersionText" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource DashboardMuted}" />
             </StackPanel>
         </Grid>
-        <ScrollViewer x:Name="Root" Grid.Row="1" Loaded="OnLoaded" SizeChanged="OnDashboardSizeChanged"
-                      VerticalScrollBarVisibility="Auto">
-        <Grid MaxWidth="1080" Margin="18,6,18,12">
-            <StackPanel Spacing="10">
-                <Grid Background="{ThemeResource DashboardSky}" CornerRadius="16" MinHeight="94">
-                    <Viewbox x:Name="Skyline" Width="184" Height="92" Margin="0,0,12,2"
-                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed"
-                             IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                        <Canvas Width="266" Height="133">
-                            <Rectangle Canvas.Left="27" Canvas.Top="37" Width="2" Height="2" Fill="#A99ACD" />
-                            <Rectangle Canvas.Left="69" Canvas.Top="16" Width="3" Height="3" Fill="#D3B9EF" />
-                            <Rectangle Canvas.Left="101" Canvas.Top="43" Width="2" Height="2" Fill="#E5C3E2" />
-                            <Rectangle Canvas.Left="161" Canvas.Top="13" Width="3" Height="3" Fill="#A99ACD" />
-                            <Rectangle Canvas.Left="208" Canvas.Top="30" Width="2" Height="2" Fill="#E5C3E2" />
-                            <Rectangle Canvas.Left="243" Canvas.Top="49" Width="3" Height="3" Fill="#C9A6D4" />
-                            <Path Fill="#C183A6" Data="M 129,51 H 135 V 45 H 147 V 41 H 168 V 45 H 180 V 51 H 186 V 59 H 190 V 71 H 186 V 76 H 180 V 83 H 135 V 77 H 129 V 70 H 125 V 59 H 129 Z" />
-                            <Path Fill="#9E6D99" Data="M 126,62 H 189 V 65 H 126 Z M 129,73 H 186 V 77 H 129 Z" />
-                            <Path Fill="#66416E" Data="M 12,106 H 27 V 101 H 46 V 96 H 62 V 91 H 88 V 86 H 109 V 81 H 129 V 77 H 147 V 82 H 165 V 86 H 185 V 93 H 205 V 97 H 230 V 100 H 249 V 109 H 261 V 122 H 12 Z" />
-                            <Path Fill="#47315E" Data="M 14,114 H 30 V 109 H 49 V 106 H 72 V 100 H 101 V 104 H 123 V 110 H 152 V 105 H 177 V 101 H 197 V 96 H 216 V 100 H 238 V 105 H 261 V 121 H 14 Z" />
-                            <Path Fill="#2E2145" Data="M 27,117 H 63 V 114 H 94 V 119 H 124 V 115 H 154 V 112 H 183 V 116 H 218 V 112 H 246 V 116 H 261 V 126 H 27 Z" />
-                        </Canvas>
-                    </Viewbox>
-
-                    <StackPanel Margin="16,9" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="НОЧНОЙ МОНИТОРИНГ" FontSize="11" FontWeight="SemiBold"
-                                   CharacterSpacing="105" Foreground="{ThemeResource DashboardAccent}" />
-                        <TextBlock Text="Mattermost и Telegram" FontSize="32" FontWeight="SemiBold" CharacterSpacing="-30"
-                                   TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock Text="Тревоги по правилам из выбранных источников" FontSize="13" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource DashboardMuted}" />
-                    </StackPanel>
-                </Grid>
-
-                <Grid x:Name="StatusTiles" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
-                    <Grid.Resources>
-                        <Style x:Key="StatusTile" TargetType="Border">
-                            <Setter Property="Background" Value="{ThemeResource DashboardPanel}" />
-                            <Setter Property="CornerRadius" Value="14" />
-                            <Setter Property="Padding" Value="10,8" />
-                        </Style>
-                        <Style x:Key="TileSwitch" TargetType="ToggleSwitch">
-                            <Setter Property="MinWidth" Value="0" />
-                            <Setter Property="VerticalAlignment" Value="Center" />
-                            <Setter Property="OnContent" Value="Вкл." />
-                            <Setter Property="OffContent" Value="Выкл." />
-                        </Style>
-                    </Grid.Resources>
-                    <Border Style="{StaticResource StatusTile}">
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                            <TextBlock Text="Сообщения Mattermost" Margin="2,0,8,0" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="MonitorSwitch" Grid.Column="1" Style="{StaticResource TileSwitch}" IsEnabled="False"
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="12,4,24,8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DashboardLine}">
+            <SelectorBar x:Name="MainTabs" VerticalAlignment="Center" AutomationProperties.Name="Разделы AlertMM">
+                <SelectorBarItem x:Name="OverviewTab" Text="Обзор" />
+                <SelectorBarItem x:Name="JournalTab" Text="Журнал" />
+                <SelectorBarItem x:Name="SettingsTab" Text="Настройки" />
+            </SelectorBar>
+            <Button x:Name="TestButton" Grid.Column="1" Click="OnTestClick" IsEnabled="False" CornerRadius="8"
+                    AutomationProperties.Name="Проверить тревогу" ToolTipService.ToolTip="Проверить тревогу">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xEA8F;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock x:Name="TestButtonText" Text="Проверить тревогу" />
+                </StackPanel>
+            </Button>
+        </Grid>
+        <ScrollViewer x:Name="OverviewPage" Grid.Row="2" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Margin="24,16" MaxWidth="1560">
+                <Grid x:Name="StatusTiles" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                    <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Padding="16,8,16,12">
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="Сообщения Mattermost" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="MonitorSwitch" Grid.Column="1" IsEnabled="False" MinWidth="0" OnContent="" OffContent=""
                                           AutomationProperties.Name="Сообщения Mattermost" Toggled="OnMonitorToggled" />
-                            <InfoBar x:Name="MonitorStatus" Grid.Row="1" Grid.ColumnSpan="2" IsOpen="True" IsClosable="False"
-                                     Title="Подготовка" CornerRadius="8" />
+                            <TextBlock x:Name="MonitorStatus" Grid.Row="1" Grid.ColumnSpan="2" Text="Подготовка…" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource DashboardMuted}" />
                         </Grid>
                     </Border>
-                    <Border Grid.Row="1" Style="{StaticResource StatusTile}">
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                            <TextBlock Text="Доступность Mattermost" Margin="2,0,8,0" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="SiteSwitch" Grid.Column="1" Style="{StaticResource TileSwitch}" IsEnabled="False"
-                                          AutomationProperties.Name="Доступность Mattermost" Toggled="OnSiteToggled" />
-                            <InfoBar x:Name="SiteStatus" Grid.Row="1" Grid.ColumnSpan="2" IsOpen="True" IsClosable="False"
-                                     Title="Подготовка" CornerRadius="8" />
-                        </Grid>
-                    </Border>
-                    <Border x:Name="TelegramMonitorTile" Grid.Column="1" Style="{StaticResource StatusTile}">
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                            <TextBlock Text="Сообщения Telegram" Margin="2,0,8,0" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="TelegramSwitch" Grid.Column="1" Style="{StaticResource TileSwitch}" IsEnabled="False"
+                    <Border x:Name="TelegramMonitorTile" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="16,8,16,12">
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="Сообщения Telegram" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="TelegramSwitch" Grid.Column="1" IsEnabled="False" MinWidth="0" OnContent="" OffContent=""
                                           AutomationProperties.Name="Сообщения Telegram" Toggled="OnTelegramToggled" />
-                            <InfoBar x:Name="TelegramStatus" Grid.Row="1" Grid.ColumnSpan="2" IsOpen="True" IsClosable="False"
-                                     Title="Подготовка" CornerRadius="8" />
+                            <TextBlock x:Name="TelegramStatus" Grid.Row="1" Grid.ColumnSpan="2" Text="Подготовка…" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource DashboardMuted}" />
                         </Grid>
                     </Border>
-                    <Border x:Name="TelegramConnectionTile" Grid.Row="1" Grid.Column="1" Style="{StaticResource StatusTile}">
-                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-                            <TextBlock Text="Доступность Telegram" Margin="2,0,8,0" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="TelegramConnectionSwitch" Grid.Column="1" Style="{StaticResource TileSwitch}" IsEnabled="False"
+                    <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Padding="16,8,16,12">
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="Доступность Mattermost" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="SiteSwitch" Grid.Column="1" IsEnabled="False" MinWidth="0" OnContent="" OffContent=""
+                                          AutomationProperties.Name="Доступность Mattermost" Toggled="OnSiteToggled" />
+                            <TextBlock x:Name="SiteStatus" Grid.Row="1" Grid.ColumnSpan="2" Text="Подготовка…" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource DashboardMuted}" />
+                        </Grid>
+                    </Border>
+                    <Border x:Name="TelegramConnectionTile" Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="16,8,16,12">
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="Доступность Telegram" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="TelegramConnectionSwitch" Grid.Column="1" IsEnabled="False" MinWidth="0" OnContent="" OffContent=""
                                           AutomationProperties.Name="Доступность Telegram" Toggled="OnTelegramConnectionToggled" />
-                            <InfoBar x:Name="TelegramConnectionStatus" Grid.Row="1" Grid.ColumnSpan="2" IsOpen="True" IsClosable="False"
-                                     Title="Подготовка" CornerRadius="8" />
+                            <TextBlock x:Name="TelegramConnectionStatus" Grid.Row="1" Grid.ColumnSpan="2" Text="Подготовка…" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource DashboardMuted}" />
                         </Grid>
                     </Border>
                 </Grid>
+                <TextBlock Grid.Row="1" Text="Последние сообщения" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+                <Grid x:Name="DashboardCards" Grid.Row="2" ColumnDefinitions="*,*" RowDefinitions="*,Auto" ColumnSpacing="12">
+                    <Border x:Name="LatestNotificationCard" Grid.Column="0" Style="{StaticResource PanelFrame}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Mattermost" Style="{StaticResource SectionHeading}" />
+                            <TextBlock x:Name="LatestMeta" Text="Сообщений пока нет" TextWrapping="Wrap"
+                                       FontSize="13" Foreground="{ThemeResource DashboardMuted}" IsTextSelectionEnabled="True" />
+                            <TextBlock x:Name="LatestText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="15" LineHeight="22"
+                                       AutomationProperties.Name="Последнее сообщение Mattermost" />
+                            <TextBlock x:Name="SourceNote" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{ThemeResource WarningAccent}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="TelegramLatestCard" Grid.Column="1" Style="{StaticResource PanelFrame}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Telegram" Style="{StaticResource SectionHeading}" />
+                            <TextBlock x:Name="TelegramLatestMeta" Text="Сообщений пока нет" TextWrapping="Wrap"
+                                       FontSize="13" Foreground="{ThemeResource DashboardMuted}" IsTextSelectionEnabled="True" />
+                            <TextBlock x:Name="TelegramLatestText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="15" LineHeight="22"
+                                       AutomationProperties.Name="Последнее сообщение Telegram" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
 
-                <Grid x:Name="DashboardCards" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition x:Name="DashboardSecondColumn" Width="0" />
-                    </Grid.ColumnDefinitions>
-                    <Border x:Name="BrightnessCard" Background="{ThemeResource DashboardPanel}" CornerRadius="14" Padding="12,10">
-                        <StackPanel Spacing="4">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE706;" FontSize="15" Foreground="{ThemeResource DashboardAccent}"
-                                              AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Яркость экрана" FontSize="17" FontWeight="SemiBold"
-                                               AutomationProperties.HeadingLevel="Level2" />
-                                </StackPanel>
-                                <TextBlock x:Name="BrightnessValueText" Grid.Column="1" VerticalAlignment="Center"
-                                           Foreground="{ThemeResource DashboardAccent}" />
+        <Grid x:Name="JournalPage" Grid.Row="2" Margin="24,16,24,8" RowDefinitions="Auto,*" RowSpacing="12" Visibility="Collapsed">
+            <StackPanel x:Name="JournalActions" Spacing="12" Orientation="Horizontal">
+                <ComboBox x:Name="JournalFilter" SelectedIndex="0" AutomationProperties.Name="Тип записей журнала" MinWidth="200">
+                    <ComboBoxItem Content="Сообщения и тревоги" />
+                    <ComboBoxItem Content="Технический журнал" />
+                </ComboBox>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="RefreshJournalButton" Content="Обновить" Click="OnRefreshJournalClick" />
+                    <Button Content="Папка логов" Click="OnOpenLogFolderClick" />
+                </StackPanel>
+                <TextBlock x:Name="JournalCount" VerticalAlignment="Center" Foreground="{ThemeResource DashboardMuted}" />
+            </StackPanel>
+            <ListView x:Name="JournalList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="False"
+                      AutomationProperties.Name="Записи журнала" HorizontalContentAlignment="Stretch">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0,0,4,8" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:JournalRow">
+                        <Grid Background="{ThemeResource DashboardPanel}" CornerRadius="8" ColumnDefinitions="4,*">
+                            <Border Background="{x:Bind Ink}" />
+                            <StackPanel Grid.Column="1" Spacing="8" Margin="16,12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                    <TextBlock Text="{x:Bind Time}" FontFamily="Consolas" Foreground="{ThemeResource DashboardMuted}" Margin="0,2,0,0" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Caption}" Foreground="{x:Bind Ink}"
+                                               FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                </Grid>
+                                <TextBlock Text="{x:Bind Body}" TextWrapping="Wrap" IsTextSelectionEnabled="True" LineHeight="20" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock x:Name="JournalNotice" Grid.Row="1" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{ThemeResource DashboardMuted}" AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+
+        <ScrollViewer x:Name="SettingsPage" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel Margin="24,16" Spacing="12" MaxWidth="1280">
+                <Border Style="{StaticResource PanelFrame}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Общие правила" Style="{StaticResource SectionHeading}" />
+                        <TextBlock x:Name="ConfigPathText" IsTextSelectionEnabled="True" FontFamily="Consolas" TextWrapping="Wrap" />
+                        <StackPanel x:Name="ConfigActions" Spacing="8">
+                            <Button Content="Выбрать JSON…" Click="OnChooseConfigClick" Style="{StaticResource AccentButtonStyle}" />
+                            <Button Content="Открыть файл" Click="OnOpenConfigClick" />
+                            <Button Content="Перечитать конфиг" Click="OnReloadConfigClick" />
+                            <Button x:Name="DefaultConfigButton" Content="Вернуть стандартный" Click="OnDefaultConfigClick" />
+                        </StackPanel>
+                        <TextBlock Text="Выбранный файл задаёт общие правила. Источники, звук и отдельные правила чатов хранятся в папке данных AlertMM."
+                                   TextWrapping="Wrap" Foreground="{ThemeResource DashboardMuted}" />
+                        <StackPanel x:Name="ToolActions" Spacing="8">
+                            <Button Content="Конфиг и проверка тревоги" Click="OnRuleTesterClick" />
+                            <Button Content="Настройки звука" Click="OnSoundSettingsClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource PanelFrame}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Telegram" Style="{StaticResource SectionHeading}" />
+                        <TextBlock x:Name="TelegramChatsText" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                   Foreground="{ThemeResource DashboardMuted}" Visibility="Collapsed" />
+                        <Button x:Name="TelegramSetupButton" Content="Настроить Telegram" Click="OnTelegramSetupClick" IsEnabled="False" />
+                    </StackPanel>
+                </Border>
+                <Grid x:Name="Preferences" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <Border Style="{StaticResource PanelFrame}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Работа в фоне" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="StartupBox" IsEnabled="False" Click="OnStartupClick">
+                                <TextBlock Text="Запускать AlertMM при входе в Windows" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock x:Name="StartupNote" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{ThemeResource DashboardMuted}" />
+                            <CheckBox x:Name="KeepAwakeBox" Checked="OnKeepAwakeChanged" Unchecked="OnKeepAwakeChanged">
+                                <TextBlock Text="Предотвращать автоматический сон при мониторинге" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <HyperlinkButton Click="OnSettingsClick" Padding="0,4">
+                                <TextBlock Text="Доступ к уведомлениям в Windows" TextWrapping="Wrap" />
+                            </HyperlinkButton>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="BrightnessCard" Grid.Column="1" Style="{StaticResource PanelFrame}">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Яркость экрана" Style="{StaticResource SectionHeading}" />
+                                <TextBlock x:Name="BrightnessValueText" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource DashboardAccent}" />
                             </Grid>
                             <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="100" StepFrequency="1" IsEnabled="False"
                                     AutomationProperties.Name="Яркость экрана, проценты" ValueChanged="OnBrightnessValueChanged" />
-                            <StackPanel x:Name="BrightnessActions" Orientation="Horizontal" Spacing="6">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Button Content="Минимум" Tag="min" Click="OnBrightnessPresetClick" CornerRadius="8" Padding="8,5"
+                            <StackPanel x:Name="BrightnessActions" Orientation="Horizontal" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Минимум" Tag="min" Click="OnBrightnessPresetClick" Padding="8,4"
                                             IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" />
-                                    <Button Content="10%" Tag="10" Click="OnBrightnessPresetClick" CornerRadius="8" Padding="8,5"
+                                    <Button Content="10%" Tag="10" Click="OnBrightnessPresetClick" Padding="8,4"
                                             IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" />
-                                    <Button Content="20%" Tag="20" Click="OnBrightnessPresetClick" CornerRadius="8" Padding="8,5"
+                                    <Button Content="20%" Tag="20" Click="OnBrightnessPresetClick" Padding="8,4"
                                             IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" />
-                                    <Button Content="30%" Tag="30" Click="OnBrightnessPresetClick" CornerRadius="8" Padding="8,5"
+                                    <Button Content="30%" Tag="30" Click="OnBrightnessPresetClick" Padding="8,4"
                                             IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" />
                                 </StackPanel>
-                                <Button Content="Восстановить" Tag="restore" Click="OnBrightnessPresetClick" CornerRadius="8" Padding="8,5"
-                                        IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" HorizontalAlignment="Left" />
+                                <Button Content="Восстановить" Tag="restore" Click="OnBrightnessPresetClick" Padding="8,4"
+                                        IsEnabled="{x:Bind BrightnessSlider.IsEnabled, Mode=OneWay}" />
                             </StackPanel>
-                            <TextBlock x:Name="BrightnessNote" Text="Определяем яркость экрана…" TextWrapping="Wrap" FontSize="12"
+                            <TextBlock x:Name="BrightnessNote" Text="Определяем яркость экрана…" TextWrapping="Wrap"
                                        Foreground="{ThemeResource DashboardMuted}" />
                         </StackPanel>
                     </Border>
-
-                    <Border x:Name="LatestNotificationCard" Grid.Row="1" Background="{ThemeResource DashboardPanel}"
-                            CornerRadius="14" Padding="12,10">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Последнее сообщение Mattermost" FontSize="17" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                            <ScrollViewer MaxHeight="84" VerticalScrollBarVisibility="Auto">
-                                <TextBlock x:Name="LatestText" Text="С начала мониторинга уведомлений ещё не было."
-                                           IsTextSelectionEnabled="True" TextWrapping="Wrap" LineHeight="21"
-                                           Foreground="{ThemeResource DashboardMuted}" />
-                            </ScrollViewer>
-                            <TextBlock x:Name="SourceNote" TextWrapping="Wrap" FontSize="12" Visibility="Collapsed"
-                                       Foreground="{ThemeResource DashboardAccent}" />
-                        </StackPanel>
-                    </Border>
-                    <Border x:Name="TelegramLatestCard" Grid.Row="2" Background="{ThemeResource DashboardPanel}"
-                            CornerRadius="14" Padding="12,10" Visibility="Collapsed">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Последнее сообщение Telegram" FontSize="17" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                            <ScrollViewer MaxHeight="84" VerticalScrollBarVisibility="Auto">
-                                <TextBlock x:Name="TelegramLatestText" Text="С начала мониторинга сообщений ещё не было."
-                                           IsTextSelectionEnabled="True" TextWrapping="Wrap" LineHeight="21"
-                                           Foreground="{ThemeResource DashboardMuted}" />
-                            </ScrollViewer>
-                        </StackPanel>
-                    </Border>
                 </Grid>
-
-                <Border Background="{ThemeResource DashboardPanel}" CornerRadius="14" Padding="12,10">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Настройки и диагностика" FontSize="17" FontWeight="SemiBold"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <StackPanel x:Name="ConfigActions" Spacing="8">
-                            <Button Click="OnOpenConfigClick" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE8E5;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Открыть config.json" />
-                                </StackPanel>
-                            </Button>
-                            <Button Click="OnReloadConfigClick" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Перечитать конфиг" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="TestButton" Click="OnTestClick" IsEnabled="False" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xEA8F;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Проверить тревогу" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="TelegramSetupButton" Click="OnTelegramSetupClick" CornerRadius="9" IsEnabled="False">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE724;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Настроить Telegram" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                        <StackPanel x:Name="ToolActions" Spacing="8">
-                            <Button Click="OnRuleTesterClick" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE73A;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Конфиг и проверка тревоги" />
-                                </StackPanel>
-                            </Button>
-                            <Button Click="OnJournalClick" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE8FD;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Журналирование" />
-                                </StackPanel>
-                            </Button>
-                            <Button Click="OnSoundSettingsClick" CornerRadius="9">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <FontIcon Glyph="&#xE713;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Настройки звука" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                        <TextBlock x:Name="DetailText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        <ScrollViewer MaxHeight="48" VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:Name="TelegramChatsText" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                       Foreground="{ThemeResource DashboardMuted}" Visibility="Collapsed" />
-                        </ScrollViewer>
-                        <TextBlock x:Name="SoundStateText" TextWrapping="Wrap" Visibility="Collapsed"
-                                   Foreground="{ThemeResource DashboardAccent}" />
-                        <TextBlock x:Name="StorageNote" TextWrapping="Wrap" Visibility="Collapsed"
-                                   Foreground="{ThemeResource DashboardAccent}" />
-                        <TextBlock x:Name="ConfigPathText" FontSize="12" FontFamily="Consolas"
-                                   IsTextSelectionEnabled="True" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource DashboardMuted}" />
-                    </StackPanel>
-                </Border>
-
-                <StackPanel Spacing="2">
-                    <StackPanel x:Name="FooterActions" Spacing="8">
-                        <CheckBox x:Name="StartupBox" IsEnabled="False" Click="OnStartupClick">
-                            <TextBlock Text="Запускать AlertMM при входе в Windows" TextWrapping="Wrap" />
-                        </CheckBox>
-                        <TextBlock x:Name="StartupNote" Visibility="Collapsed" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource DashboardMuted}" />
-                        <CheckBox x:Name="KeepAwakeBox" Checked="OnKeepAwakeChanged" Unchecked="OnKeepAwakeChanged">
-                            <TextBlock Text="Предотвращать автоматический сон при мониторинге" TextWrapping="Wrap" />
-                        </CheckBox>
-                        <HyperlinkButton Click="OnSettingsClick" Padding="0,4" VerticalAlignment="Center"
-                                         Foreground="{ThemeResource DashboardAccent}">
-                            <TextBlock Text="Доступ к уведомлениям в параметрах Windows" TextWrapping="Wrap" />
-                        </HyperlinkButton>
-                    </StackPanel>
-                    <TextBlock Text="Мониторинг продолжается, когда окно свёрнуто." FontSize="12" TextWrapping="Wrap"
-                               Foreground="{ThemeResource DashboardMuted}" />
-                </StackPanel>
             </StackPanel>
-        </Grid>
         </ScrollViewer>
-        <InfoBar x:Name="ConfigReloadNotice" Grid.Row="1" IsOpen="False" IsClosable="True"
-                 HorizontalAlignment="Right" VerticalAlignment="Top" MaxWidth="430"
-                 Margin="16,12,16,0" CornerRadius="10" />
+
+        <StackPanel Grid.Row="3" Spacing="4" Padding="24,8,24,12" BorderBrush="{ThemeResource DashboardLine}" BorderThickness="0,1,0,0">
+            <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="{ThemeResource DashboardMuted}" IsTextSelectionEnabled="True" />
+            <TextBlock x:Name="SoundStateText" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource WarningAccent}" />
+            <TextBlock x:Name="StorageNote" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource WarningAccent}" />
+        </StackPanel>
+        <InfoBar x:Name="ConfigReloadNotice" Grid.Row="2" IsOpen="False" IsClosable="True"
+                 HorizontalAlignment="Right" VerticalAlignment="Top" MaxWidth="432" Margin="16" CornerRadius="8" />
     </Grid>
 </Window>

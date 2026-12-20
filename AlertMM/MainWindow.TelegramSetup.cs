@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.Windows.Storage.Pickers;
@@ -80,14 +81,35 @@ public sealed partial class MainWindow
         };
         var mtProxyLink = new PasswordBox
         {
-            Header = "Ссылка из трея tg-ws-proxy", PlaceholderText = "tg://proxy?…",
+            Header = "Ссылка MTProto", PlaceholderText = "tg://proxy?…",
             Password = previous?.MTProxyLink ?? string.Empty, PasswordRevealMode = PasswordRevealMode.Peek
         };
+        var importProxy = new Button { Content = "Загрузить из tg-ws-proxy" };
+        var proxyHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var mtProxyFields = new StackPanel { Spacing = 8, Children = { mtProxyLink, importProxy, proxyHint } };
+        void ImportProxy()
+        {
+            string? link = TgWsProxy.ReadLink(Environment.GetEnvironmentVariable("APPDATA"));
+            if (TelegramMtProxy.TryParse(link, out var url))
+            {
+                mtProxyLink.Password = url;
+                proxyHint.Text = "Ссылка загружена из настроек tg-ws-proxy";
+            }
+            else
+            {
+                proxyHint.Text = "Не удалось получить локальную ссылку. Скопируйте её из меню tg-ws-proxy и вставьте вручную.";
+            }
+            proxyHint.Visibility = Visibility.Visible;
+        }
+        mtProxyLink.PasswordChanged += (_, _) => proxyHint.Visibility = Visibility.Collapsed;
+        importProxy.Click += (_, _) => ImportProxy();
         TelegramProxyMode SelectedProxyMode() => (TelegramProxyMode)proxyMode.SelectedIndex;
         void UpdateProxyFields()
         {
             proxyAddress.Visibility = SelectedProxyMode() == TelegramProxyMode.Socks5 ? Visibility.Visible : Visibility.Collapsed;
-            mtProxyLink.Visibility = SelectedProxyMode() == TelegramProxyMode.MtProto ? Visibility.Visible : Visibility.Collapsed;
+            bool mtProto = SelectedProxyMode() == TelegramProxyMode.MtProto;
+            mtProxyFields.Visibility = mtProto ? Visibility.Visible : Visibility.Collapsed;
+            if (mtProto && mtProxyLink.Password.Length == 0) ImportProxy();
         }
         proxyMode.SelectionChanged += (_, _) => UpdateProxyFields();
         UpdateProxyFields();
@@ -95,7 +117,7 @@ public sealed partial class MainWindow
         {
             Content = "Сохранить прокси", Visibility = previous is null ? Visibility.Collapsed : Visibility.Visible
         };
-        var proxyPanel = new StackPanel { Spacing = 6, Children = { proxyMode, proxyAddress, mtProxyLink, saveProxy } };
+        var proxyPanel = new StackPanel { Spacing = 8, Children = { proxyMode, proxyAddress, mtProxyFields, saveProxy } };
         var connect = new Button { Content = "Подключить и загрузить чаты" };
         var status = new TextBlock { Text = loadWarning ?? string.Empty, TextWrapping = TextWrapping.Wrap };
         var challenge = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -106,60 +128,74 @@ public sealed partial class MainWindow
         {
             Spacing = 8, Visibility = Visibility.Collapsed, Children = { challenge, secret, email, submit }
         };
-        var search = new TextBox { Header = "Поиск чата", PlaceholderText = "Название или ID" };
+        var search = new TextBox { Header = "Чаты и правила", PlaceholderText = "Найти по названию или ID" };
         var selectionStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var chatLabelTemplate = (DataTemplate)XamlReader.Load("""
-            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"
-                           ToolTipService.ToolTip="{Binding Label}" />
-            </DataTemplate>
-            """);
-        var chats = new ListView
+        var chats = new ItemsRepeater
         {
-            SelectionMode = ListViewSelectionMode.Multiple, ItemTemplate = chatLabelTemplate, MaxHeight = 180
+            ItemTemplate = (DataTemplate)XamlReader.Load("""
+                <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    <Grid Padding="0,4,12,4" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <CheckBox x:Name="Watch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  MinWidth="0" ToolTipService.ToolTip="{Binding Label}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </CheckBox>
+                        <Grid x:Name="Editor" Grid.Column="1" ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="Mode" MinWidth="0" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="Общие правила" />
+                                <ComboBoxItem Content="Любое сообщение" />
+                                <ComboBoxItem Content="Отдельный конфиг" />
+                            </ComboBox>
+                            <Button x:Name="Open" Grid.Column="1" Width="36" Height="32" Padding="0"
+                                    ToolTipService.ToolTip="Открыть правила чата">
+                                <FontIcon Glyph="&#xE70F;" FontSize="16" />
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+                """)
         };
-        var ruleChat = new ComboBox
+        var chatScroll = new ScrollViewer
         {
-            Header = "Чат для настройки правил", ItemTemplate = chatLabelTemplate,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Content = chats, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
-        var ruleMode = new ComboBox
-        {
-            Header = "Правила чата", HorizontalAlignment = HorizontalAlignment.Stretch,
-            Items =
-            {
-                new ComboBoxItem { Content = "Общие правила", Tag = TelegramChatRuleMode.Shared },
-                new ComboBoxItem { Content = "Любое сообщение", Tag = TelegramChatRuleMode.AnyMessage },
-                new ComboBoxItem { Content = "Отдельный конфиг", Tag = TelegramChatRuleMode.CustomRules }
-            }
-        };
-        var ruleHint = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var ruleError = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed
         };
-        var openChatRules = new Button { Content = "Открыть правила чата" };
-        var ruleEditor = new StackPanel
-        {
-            Spacing = 6, Visibility = Visibility.Collapsed,
-            Children = { ruleChat, ruleMode, ruleHint, openChatRules, ruleError }
-        };
         var chatPicker = new StackPanel
         {
-            Spacing = 6, Visibility = Visibility.Collapsed, Children = { search, selectionStatus, chats, ruleEditor }
+            Spacing = 8, Visibility = Visibility.Collapsed, Children = { search, selectionStatus, chatScroll, ruleError }
         };
         var dialog = CreateDialog("Настройки Telegram", new StackPanel
         {
-            Spacing = 9, Children = { credentials, proxyPanel, connect, promptPanel, status, chatPicker }
+            Spacing = 8, Children = { credentials, proxyPanel, connect, promptPanel, status, chatPicker }
         });
-        dialog.PrimaryButtonText = "Сохранить чаты";
+        dialog.PrimaryButtonText = "Сохранить";
+        dialog.Resources["ContentDialogMaxWidth"] = 760d;
         dialog.IsPrimaryButtonEnabled = false;
         dialog.SecondaryButtonText = previous is not null || loadWarning is not null ? "Сбросить вход" : string.Empty;
         var viewport = (ScrollViewer)dialog.Content;
         var xamlRoot = dialog.XamlRoot;
 
         // Leave room for the dialog padding and a margin around it on narrow windows.
-        void UpdateDialogWidth() => viewport.Width = Math.Clamp(xamlRoot.Size.Width - 80, 0, 464);
+        void UpdateDialogWidth() => viewport.Width = Math.Clamp(xamlRoot.Size.Width - 80, 0, 688);
         void OnDialogRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateDialogWidth();
 
         using var lifetime = new CancellationTokenSource();
@@ -169,10 +205,9 @@ public sealed partial class MainWindow
         TelegramAccountSettings? ready = null;
         Guid? displayedSession = null;
         TelegramChat[] allChats = [];
+        TelegramChat[] visibleChats = [];
         var selectedIds = new HashSet<string>(StringComparer.Ordinal);
         var chatRuleModes = new Dictionary<string, TelegramChatRuleMode>(StringComparer.Ordinal);
-        bool updatingChatList = false;
-        bool updatingRuleEditor = false;
         (HashSet<string> Ids, bool HasUnmapped)? importedChats = null;
         Task work = Task.CompletedTask;
         Task save = Task.CompletedTask;
@@ -237,10 +272,9 @@ public sealed partial class MainWindow
 
         void UpdateChatSelection()
         {
-            int visibleCount = chats.Items.Count;
-            selectionStatus.Text = visibleCount == 0
-                ? $"Совпадений нет. Выбрано чатов: {selectedIds.Count}."
-                : $"Найдено чатов: {visibleCount}. Выбрано: {selectedIds.Count}.";
+            selectionStatus.Text = $"Выбрано {selectedIds.Count} из {allChats.Length}";
+            if (visibleChats.Length != allChats.Length)
+                selectionStatus.Text += visibleChats.Length == 0 ? " · Совпадений нет" : $" · Найдено {visibleChats.Length}";
             dialog.IsPrimaryButtonEnabled = ready is not null && selectedIds.Count > 0;
         }
 
@@ -251,94 +285,82 @@ public sealed partial class MainWindow
             if (error is not null) ruleError.StartBringIntoView();
         }
 
-        void RenderRuleEditor()
-        {
-            ShowRuleError(null);
-            if (ready is null || ruleChat.SelectedItem is not TelegramChat chat)
-            {
-                ruleEditor.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            TelegramChatRuleMode mode = chatRuleModes.GetValueOrDefault(chat.Id);
-            updatingRuleEditor = true;
-            try { ruleMode.SelectedItem = ruleMode.Items.OfType<ComboBoxItem>().First(item => Equals(item.Tag, mode)); }
-            finally { updatingRuleEditor = false; }
-
-            ruleEditor.Visibility = Visibility.Visible;
-            openChatRules.Visibility = mode == TelegramChatRuleMode.CustomRules ? Visibility.Visible : Visibility.Collapsed;
-            ruleHint.Text = mode switch
-            {
-                TelegramChatRuleMode.AnyMessage => "Каждое входящее сообщение из этого чата вызывает тревогу.",
-                TelegramChatRuleMode.CustomRules => "Для этого чата AlertMM использует отдельный файл правил.",
-                _ => "AlertMM использует общий config.json для этого чата и Mattermost."
-            };
-        }
-
-        void RefreshRuleChatList(string? preferredId = null)
-        {
-            string? currentId = (ruleChat.SelectedItem as TelegramChat)?.Id;
-            var selectedChats = allChats.Where(chat => selectedIds.Contains(chat.Id)).ToArray();
-            updatingRuleEditor = true;
-            try
-            {
-                ruleChat.ItemsSource = selectedChats;
-                ruleChat.SelectedItem = selectedChats.FirstOrDefault(chat => chat.Id == (preferredId ?? currentId))
-                    ?? selectedChats.FirstOrDefault();
-            }
-            finally { updatingRuleEditor = false; }
-            RenderRuleEditor();
-        }
-
         void FilterChats()
         {
             string query = search.Text.Trim();
-            var visible = query.Length == 0 ? allChats : allChats.Where(chat =>
+            visibleChats = query.Length == 0 ? allChats : allChats.Where(chat =>
                 chat.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                 chat.Id.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
-
-            updatingChatList = true;
-            try
-            {
-                chats.ItemsSource = visible;
-                chats.SelectedItems.Clear();
-                foreach (var chat in visible)
-                {
-                    if (selectedIds.Contains(chat.Id)) chats.SelectedItems.Add(chat);
-                }
-            }
-            finally { updatingChatList = false; }
+            chats.ItemsSource = visibleChats;
+            chatScroll.ChangeView(null, 0, null, true);
             UpdateChatSelection();
         }
 
         search.TextChanged += (_, _) => FilterChats();
-        chats.SelectionChanged += (_, change) =>
+        chats.ElementPrepared += (_, args) =>
         {
-            if (updatingChatList) return;
-            string? addedId = null;
-            foreach (var chat in change.RemovedItems.OfType<TelegramChat>()) selectedIds.Remove(chat.Id);
-            foreach (var chat in change.AddedItems.OfType<TelegramChat>())
-            {
-                selectedIds.Add(chat.Id);
-                addedId = chat.Id;
-            }
-            UpdateChatSelection();
-            RefreshRuleChatList(addedId);
-        };
-        ruleChat.SelectionChanged += (_, _) => { if (!updatingRuleEditor) RenderRuleEditor(); };
-        ruleMode.SelectionChanged += (_, _) =>
-        {
-            if (updatingRuleEditor || ruleChat.SelectedItem is not TelegramChat chat ||
-                ruleMode.SelectedItem is not ComboBoxItem { Tag: TelegramChatRuleMode mode }) return;
+            var row = (Grid)args.Element;
+            var watch = (CheckBox)row.FindName("Watch");
+            var editor = (Grid)row.FindName("Editor");
+            var mode = (ComboBox)row.FindName("Mode");
+            var open = (Button)row.FindName("Open");
 
-            if (mode == TelegramChatRuleMode.Shared) chatRuleModes.Remove(chat.Id);
-            else chatRuleModes[chat.Id] = mode;
-            RenderRuleEditor();
+            void ShowControls()
+            {
+                editor.Visibility = watch.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+                open.Visibility = mode.SelectedIndex == (int)TelegramChatRuleMode.CustomRules
+                    ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            // A recycled row keeps its handlers but can represent a different chat after a search.
+            if (row.Tag is null)
+            {
+                row.SizeChanged += (_, size) =>
+                {
+                    bool narrow = size.NewSize.Width < 424;
+                    Grid.SetRow(editor, narrow ? 1 : 0);
+                    Grid.SetColumn(editor, narrow ? 0 : 1);
+                    Grid.SetColumnSpan(editor, narrow ? 2 : 1);
+                    editor.Width = narrow ? double.NaN : 240;
+                };
+                watch.Click += (_, _) =>
+                {
+                    if (row.Tag is not TelegramChat current) return;
+                    if (watch.IsChecked == true) selectedIds.Add(current.Id);
+                    else selectedIds.Remove(current.Id);
+                    ShowRuleError(null);
+                    ShowControls();
+                    UpdateChatSelection();
+                };
+                mode.SelectionChanged += (_, _) =>
+                {
+                    if (row.Tag is not TelegramChat current || mode.SelectedIndex < 0) return;
+                    var selected = (TelegramChatRuleMode)mode.SelectedIndex;
+                    if (selected == TelegramChatRuleMode.Shared) chatRuleModes.Remove(current.Id);
+                    else chatRuleModes[current.Id] = selected;
+                    ShowRuleError(null);
+                    ShowControls();
+                };
+                open.Click += async (_, _) =>
+                {
+                    if (row.Tag is TelegramChat current) await OpenRulesAsync(current);
+                };
+            }
+
+            var chat = visibleChats[args.Index];
+            row.Tag = null;
+            watch.IsChecked = selectedIds.Contains(chat.Id);
+            mode.SelectedIndex = (int)chatRuleModes.GetValueOrDefault(chat.Id);
+            row.Tag = chat;
+            AutomationProperties.SetName(watch, $"Отслеживать {chat.Label}");
+            AutomationProperties.SetName(mode, $"Правила чата {chat.Label}");
+            AutomationProperties.SetName(open, $"Открыть правила чата {chat.Label}");
+            ShowControls();
         };
-        openChatRules.Click += async (_, _) =>
+
+        async Task OpenRulesAsync(TelegramChat chat)
         {
-            if (ready is null || ruleChat.SelectedItem is not TelegramChat chat ||
-                chatRuleModes.GetValueOrDefault(chat.Id) != TelegramChatRuleMode.CustomRules) return;
+            if (ready is null || chatRuleModes.GetValueOrDefault(chat.Id) != TelegramChatRuleMode.CustomRules) return;
 
             ShowRuleError(null);
             try
@@ -353,7 +375,7 @@ public sealed partial class MainWindow
                 if (!closing) ShowRuleError($"Не удалось открыть правила чата «{chat.Title}». {exception.Message}");
                 LogTelegramSetupFailure("telegram.setup.rules.open", exception);
             }
-        };
+        }
         import.Click += (_, _) => { if (work.IsCompleted && save.IsCompleted) work = ImportLegacyAsync(); };
         connect.Click += (_, _) => { if (work.IsCompleted && save.IsCompleted) work = LoadChatsAsync(); };
         saveProxy.Click += (_, _) => { if (save.IsCompleted) save = SaveProxyAsync(); };
@@ -441,10 +463,9 @@ public sealed partial class MainWindow
             var mode = SelectedProxyMode();
             string address = proxyAddress.Text.Trim();
             bool validAddress = TelegramSocks5Proxy.TryParse(address, out _);
-            string link = mtProxyLink.Password.Trim();
-            bool validLink = TelegramMtProxy.TryParse(link, out _);
+            bool validLink = TelegramMtProxy.TryParse(mtProxyLink.Password, out string? link);
             settings = (mode, validAddress ? address : previous?.Socks5ProxyAddress ?? TelegramSocks5Proxy.DefaultAddress,
-                validLink ? link : previous?.MTProxyLink);
+                mode == TelegramProxyMode.MtProto && validLink ? link : previous?.MTProxyLink);
 
             string? error = mode switch
             {
@@ -469,9 +490,9 @@ public sealed partial class MainWindow
 
         async Task SaveProxyAsync()
         {
-            if (previous is null || !TryReadProxy(out var proxy)) return;
+            if (previous is null || ready is not null || !TryReadProxy(out var proxy)) return;
 
-            proxyMode.IsEnabled = proxyAddress.IsEnabled = mtProxyLink.IsEnabled = saveProxy.IsEnabled = false;
+            proxyMode.IsEnabled = proxyAddress.IsEnabled = mtProxyLink.IsEnabled = importProxy.IsEnabled = saveProxy.IsEnabled = false;
             try
             {
                 await store.SaveAsync(WithProxy(previous, proxy));
@@ -488,7 +509,7 @@ public sealed partial class MainWindow
             }
             finally
             {
-                if (!closing) proxyMode.IsEnabled = proxyAddress.IsEnabled = mtProxyLink.IsEnabled = saveProxy.IsEnabled = true;
+                if (!closing) proxyMode.IsEnabled = proxyAddress.IsEnabled = mtProxyLink.IsEnabled = importProxy.IsEnabled = saveProxy.IsEnabled = true;
             }
         }
 
@@ -497,7 +518,8 @@ public sealed partial class MainWindow
             if (!TryReadProxy(out var proxy)) return;
             ready = null;
             UpdateChatSelection();
-            RenderRuleEditor();
+            ShowRuleError(null);
+            saveProxy.Visibility = previous is null ? Visibility.Collapsed : Visibility.Visible;
             string hash = apiHash.Password.Trim();
             string? number = TelegramAccountSettings.NormalizePhoneNumber(phone.Text);
             if (!int.TryParse(apiId.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id <= 0 ||
@@ -539,7 +561,6 @@ public sealed partial class MainWindow
                 if (!File.Exists(connection.SessionPath) || new FileInfo(connection.SessionPath).Length == 0)
                     throw new IOException("Локальная сессия Telegram не сохранена.");
 
-                allChats = available.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
                 if (displayedSession != account.SessionId)
                 {
                     selectedIds.Clear();
@@ -552,29 +573,34 @@ public sealed partial class MainWindow
                     search.Text = string.Empty;
                 }
                 displayedSession = account.SessionId;
-                selectedIds.IntersectWith(allChats.Select(chat => chat.Id));
+                // A partial Telegram response must not silently drop saved chats when the proxy changes.
+                var missingIds = selectedIds.Except(available.Select(chat => chat.Id)).ToArray();
                 int importedMatches = 0;
                 if (importedChats is { } imported)
                 {
-                    var matches = allChats.Where(chat => imported.Ids.Contains(chat.Id)).Select(chat => chat.Id).ToArray();
+                    var matches = available.Where(chat => imported.Ids.Contains(chat.Id)).Select(chat => chat.Id).ToArray();
                     importedMatches = matches.Length;
                     selectedIds.UnionWith(matches);
                 }
 
+                var cached = missingIds.Select(id => new TelegramChat(id, account.ChatTitles?.GetValueOrDefault(id) ?? id));
+                allChats = available.Concat(cached).OrderByDescending(chat => selectedIds.Contains(chat.Id)).ToArray();
+                saveProxy.Visibility = Visibility.Collapsed;
                 chatPicker.Visibility = Visibility.Visible;
                 credentials.Visibility = Visibility.Collapsed;
                 connect.Content = "Обновить список чатов";
                 ready = account;
-                status.Text = allChats.Length == 0 ? "В аккаунте нет доступных чатов." : "Отметьте чаты, которые нужно отслеживать.";
+                status.Text = allChats.Length == 0 ? "В аккаунте нет доступных чатов" : "Отметьте чаты и выберите правила для каждого";
                 if (allChats.Length > 0 && importedChats is { } legacy)
                 {
                     status.Text = legacy.HasUnmapped || legacy.Ids.Count == 0 || importedMatches < legacy.Ids.Count
                         ? "Часть чатов из secrets.json не удалось определить. Проверьте список и отметьте нужные чаты."
-                        : "Чаты из secrets.json предварительно отмечены. Проверьте выбор и нажмите «Сохранить чаты».";
+                        : "Чаты из secrets.json предварительно отмечены. Проверьте выбор и нажмите «Сохранить».";
                 }
+                if (missingIds.Length > 0)
+                    status.Text = $"Telegram не вернул {missingIds.Length} из выбранных чатов. Они остались отмечены.";
                 importedChats = null;
                 FilterChats();
-                RefreshRuleChatList();
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (Exception exception)
@@ -629,7 +655,7 @@ public sealed partial class MainWindow
                         catch (Exception exception)
                         {
                             click.Cancel = true;
-                            ruleChat.SelectedItem = chat;
+                            search.Text = chat.Id;
                             ShowRuleError($"Проверьте файл правил чата «{chat.Title}». {exception.Message}");
                             LogTelegramSetupFailure("telegram.setup.rules.save", exception);
                             return;

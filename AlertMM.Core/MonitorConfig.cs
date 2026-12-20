@@ -125,10 +125,10 @@ public sealed partial class MonitorConfig
     public TelegramConnectionMonitorOptions TelegramConnectionMonitor { get; }
     public bool HasWebHosts => _webHosts.Count > 0;
 
-    public static MonitorConfig Load(string configPath, string? bundledSoundDirectory = null)
+    public static MonitorConfig Load(string configPath, string? bundledSoundDirectory = null, string? externalRulesPath = null)
     {
         string fullPath = Path.GetFullPath(configPath);
-        var rules = ReadConfigObject(File.ReadAllText(fullPath), fullPath);
+        var rules = ReadRules(fullPath, externalRulesPath, out _);
         var settings = ReadSettings(GetSettingsPath(fullPath), out _);
         return CreateConfig(rules, settings, fullPath, bundledSoundDirectory);
     }

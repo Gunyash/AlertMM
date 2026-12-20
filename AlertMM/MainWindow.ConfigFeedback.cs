@@ -54,6 +54,6 @@ public sealed partial class MainWindow
     {
         const int previewLength = 220;
         return message.Length <= previewLength ? message :
-            $"{message[..previewLength]}… Подробности в разделе «Настройки и диагностика».";
+            $"{message[..previewLength]}… Подробности на вкладке «Настройки».";
     }
 }

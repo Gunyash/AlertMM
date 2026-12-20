@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AlertMM.Core/AlertMM.Core.csproj" />
+    <Compile Include="../AlertMM/TgWsProxy.cs" Link="TgWsProxy.cs" />
     <None Include="../AlertMM/config.json" Link="config.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

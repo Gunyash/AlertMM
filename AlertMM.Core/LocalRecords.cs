@@ -120,8 +120,9 @@ public sealed record AlertEventDetails(string? EventId, string? Host, string? Tr
 public enum JournalEntryKind
 {
     Notification,
-    AlarmQueued,
-    AlarmStarted
+    AlarmQueued, // Preserve numeric values in existing journals.
+    AlarmStarted,
+    AlarmJoined
 }
 
 public sealed record JournalEntry(DateTimeOffset Time, string Source, string Title, string Body, string Result,
@@ -142,7 +143,7 @@ public sealed class NotificationJournal(string localFolder)
         lock (_gate)
         {
             var clipped = entry with { Title = LimitText(entry.Title, 300), Body = LimitText(entry.Body, 4000) };
-            if (entry.Kind == JournalEntryKind.AlarmStarted && clipped.Body != entry.Body)
+            if (entry.Kind is JournalEntryKind.AlarmStarted or JournalEntryKind.AlarmJoined && clipped.Body != entry.Body)
             {
                 clipped = clipped with { Recovery = AlertEventDetails.IsRecovery(entry.Body) };
             }

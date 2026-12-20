@@ -13,9 +13,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly NotificationMonitor _monitor;
     private readonly AlarmSound _sound = new();
-    private readonly Queue<AlarmItem> _pendingAlarms = new();
     private readonly CrossSourceAlarmTracker _crossSourceAlarms = new();
-    private readonly string _configPath;
     private readonly DiagnosticLog _log;
     private readonly NotificationJournal _journal;
     private AlarmWindow? _alarmWindow;
@@ -31,9 +29,12 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         SizeForDisplay();
         string localFolder = GetLocalFolder();
-        _configPath = Path.Combine(localFolder, "config.json");
+        _defaultConfigPath = Path.Combine(localFolder, "config.json");
         _log = new DiagnosticLog(localFolder);
         _journal = new NotificationJournal(localFolder);
+        MainTabs.SelectedItem = OverviewTab;
+        MainTabs.SelectionChanged += OnTabChanged;
+        JournalFilter.SelectionChanged += async (_, _) => await LoadJournalAsync();
         try
         {
             string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AlertMM.ico");
@@ -43,7 +44,7 @@ public sealed partial class MainWindow : Window
         {
             LogFailure("window.icon", exception);
         }
-        ConfigPathText.Text = _configPath;
+        RestoreConfigPath();
         string? version = GetPackageVersion();
         if (version is not null)
         {
@@ -107,14 +108,7 @@ public sealed partial class MainWindow : Window
         RestoreRecentNotifications();
         _ = LoadBrightnessAsync();
         StartSoundWatch();
-        if (ReloadConfig(out _) && UseMattermost)
-        {
-            await StartMonitorAsync(requestAccess: false);
-        }
-        else if (_monitor.Config is not null)
-        {
-            ShowMattermostPaused();
-        }
+        await ReloadConfigAsync(_externalRulesPath, showNotice: false);
     }
 
     private void OnDashboardSizeChanged(object sender, SizeChangedEventArgs args) => UpdateDashboardLayout(args.NewSize.Width);
@@ -246,8 +240,7 @@ public sealed partial class MainWindow : Window
         AppendJournal(new JournalEntry(createdAt, source, title, body, result, details));
         if (shouldAlarm)
         {
-            EnqueueAlarm(new AlarmItem(telegram ? "ТРЕВОГА TELEGRAM" : "ТРЕВОГА MATTERMOST", text, source, details));
-            result = _pendingAlarms.Count == 0 ? "тревога запущена" : "тревога в очереди";
+            result = RaiseAlarm(new AlarmItem(telegram ? "ТРЕВОГА TELEGRAM" : "ТРЕВОГА MATTERMOST", text, source, details));
         }
         ShowLatest(createdAt, source, text, result, telegram);
     }
@@ -267,8 +260,9 @@ public sealed partial class MainWindow : Window
         ref var latest = ref (telegram ? ref _latestTelegramAt : ref _latestMattermostAt);
         if (latest is { } previous && createdAt < previous) return;
         latest = createdAt;
-        var target = telegram ? TelegramLatestText : LatestText;
-        target.Text = $"{createdAt.LocalDateTime:g} · {source} · {result}\n{text}";
+        var meta = telegram ? TelegramLatestMeta : LatestMeta;
+        meta.Text = $"{createdAt.LocalDateTime:dd.MM HH:mm:ss} · {source} · {result}";
+        (telegram ? TelegramLatestText : LatestText).Text = text;
     }
 
     private string? TrackSourceAlarm(string eventId, bool recovery, bool telegram, string source) =>
@@ -281,7 +275,8 @@ public sealed partial class MainWindow : Window
             var recent = _journal.ReadRecent();
             foreach (var alarm in recent.Reverse())
             {
-                if (alarm.Kind == JournalEntryKind.AlarmStarted && (alarm.Title is "ТРЕВОГА TELEGRAM" or "ТРЕВОГА MATTERMOST") &&
+                if (alarm.Kind is JournalEntryKind.AlarmStarted or JournalEntryKind.AlarmJoined &&
+                    (alarm.Title is "ТРЕВОГА TELEGRAM" or "ТРЕВОГА MATTERMOST") &&
                     alarm.GetAlarmDetails().EventId is { } id)
                 {
                     TrackSourceAlarm(id, alarm.Recovery ?? AlertEventDetails.IsRecovery(alarm.Body),
@@ -300,119 +295,29 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnTestClick(object sender, RoutedEventArgs args) =>
-        EnqueueAlarm(new AlarmItem("ПРОВЕРКА ТРЕВОГИ", "Если вы слышите сигнал и видите этот экран, тревога работает.", "Тест AlertMM"));
+        RaiseAlarm(new AlarmItem("Проверка тревоги", "Если вы слышите сигнал и видите этот экран, тревога работает.", "Тест AlertMM"));
 
-    private void EnqueueAlarm(AlarmItem alarm)
+    private string RaiseAlarm(AlarmItem alarm)
     {
-        _pendingAlarms.Enqueue(alarm);
-        if (_alarmWindow is null)
+        if (_alarmWindow is not null)
         {
-            ShowNextAlarm();
+            _alarmWindow.AddAlert(alarm.Source);
+            return RecordAlarmEvent(alarm, JournalEntryKind.AlarmJoined);
         }
-        else
-        {
-            RecordAlarmEvent(alarm, JournalEntryKind.AlarmQueued);
-            _alarmWindow.SetQueueCount(_pendingAlarms.Count);
-        }
-    }
 
-    private void ShowNextAlarm()
-    {
-        _sound.Stop();
-        if (!_pendingAlarms.TryDequeue(out var alarm))
+        var window = new AlarmWindow();
+        _alarmWindow = window;
+        window.Acknowledged += () =>
         {
-            _alarmWindow?.Dismiss();
+            _sound.Stop();
             _alarmWindow = null;
-            return;
-        }
-
-        if (_alarmWindow is null)
-        {
-            _alarmWindow = new AlarmWindow();
-            _alarmWindow.Acknowledged += () =>
-            {
-                Log("INFO", "alarm.ack", "Тревога подтверждена.");
-                ShowNextAlarm();
-            };
-        }
-
-        _alarmWindow.ShowAlarm(alarm.Title, alarm.Message, _pendingAlarms.Count);
+            window.Dismiss();
+            Log("INFO", "alarm.ack", $"Подтверждено тревог: {window.AlertCount}.");
+        };
+        window.ShowAlarm(alarm.Title, alarm.Message);
         UpdateSoundState();
         _sound.Start(_monitor.Config!.SoundPath);
-        RecordAlarmEvent(alarm, JournalEntryKind.AlarmStarted);
-    }
-
-    private bool ReloadConfig(out string? warning)
-    {
-        warning = null;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_configPath)!);
-            if (!File.Exists(_configPath))
-            {
-                File.Copy(Path.Combine(AppContext.BaseDirectory, "config.json"), _configPath);
-            }
-
-            try
-            {
-                if (MonitorConfig.MigrateToRuleLists(_configPath, AppContext.BaseDirectory))
-                    Log("INFO", "config.migrate", "Общие правила перенесены в два списка. Технические настройки сохранены отдельно.");
-            }
-            catch (Exception exception) when (IsConfigError(exception))
-            {
-                warning = $"Не удалось перенести технические параметры из прежнего конфига. {exception.Message}";
-                LogFailure("config.migrate", exception);
-            }
-
-            var config = MonitorConfig.Load(_configPath, AppContext.BaseDirectory);
-            string? chatWarning = ReloadSelectedTelegramChatRules();
-            warning ??= chatWarning;
-            ApplyConfig(config);
-            if (warning is not null) DetailText.Text = warning;
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-            or ArgumentException or InvalidDataException)
-        {
-            var hint = _monitor.Config is null ? string.Empty : " Применяются предыдущие правила.";
-            DetailText.Text = $"Ошибка конфига. {exception.Message}{hint}";
-            LogFailure("config.reload", exception);
-            if (_monitor.Config is null)
-            {
-                ShowStatus("Не удалось загрузить правила", "Исправьте config.json и нажмите «Перечитать конфиг».", InfoBarSeverity.Error);
-            }
-
-            return false;
-        }
-    }
-
-    private async void OnReloadConfigClick(object sender, RoutedEventArgs args)
-    {
-        bool hadConfig = _monitor.Config is not null;
-        bool reloaded = ReloadConfig(out string? warning);
-        ShowConfigReloadFeedback(reloaded, warning);
-        if (reloaded && !hadConfig)
-        {
-            if (UseMattermost) await StartMonitorAsync(requestAccess: false);
-            else ShowMattermostPaused();
-        }
-    }
-
-    private async void OnOpenConfigClick(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            var file = await StorageFile.GetFileFromPathAsync(_configPath);
-            if (!await Launcher.LaunchFileAsync(file))
-            {
-                DetailText.Text = "Откройте config.json в текстовом редакторе по указанному пути.";
-            }
-        }
-        catch (Exception exception)
-        {
-            DetailText.Text = $"Не удалось открыть config.json. {exception.Message}";
-            LogFailure("config.open", exception);
-        }
+        return RecordAlarmEvent(alarm, JournalEntryKind.AlarmStarted);
     }
 
     private async void OnSettingsClick(object sender, RoutedEventArgs args)
@@ -444,9 +349,6 @@ public sealed partial class MainWindow : Window
         TelegramConnectionSwitch.IsEnabled = hasConfig && !_telegramSetupOpen;
         TelegramConnectionSwitch.IsOn = TelegramConnectionEnabled;
         TelegramSetupButton.IsEnabled = !_telegramSetupOpen;
-        LatestNotificationCard.Visibility = _monitor.IsRunning ? Visibility.Visible : Visibility.Collapsed;
-        TelegramLatestCard.Visibility = UseTelegram ? Visibility.Visible : Visibility.Collapsed;
-        UpdateLatestCardsLayout();
         TestButton.IsEnabled = _monitor.Config is not null;
         UpdateKeepAwake();
     }

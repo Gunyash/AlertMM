@@ -19,14 +19,14 @@ public sealed partial class MainWindow
     private SiteMonitorOptions? _siteOptions;
     private bool? _siteEnabledOverride;
     private (SiteMonitorState State, string Detail)? _lastSiteStatus;
-    private bool _siteOutageAlarmQueued;
+    private bool _siteOutageReported;
 
     private void SizeForDisplay()
     {
         var dpi = NativeWindow.GetWindowDpi(WinRT.Interop.WindowNative.GetWindowHandle(this));
         double scale = dpi == 0 ? 1 : dpi / 96.0;
-        int width = (int)Math.Round(1040 * scale);
-        int height = (int)Math.Round(960 * scale);
+        int width = (int)Math.Round(1200 * scale);
+        int height = (int)Math.Round(896 * scale);
         if (DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest) is { } display)
         {
             int margin = (int)Math.Round(24 * scale);
@@ -58,10 +58,10 @@ public sealed partial class MainWindow
                 var bar = AppWindow.TitleBar;
                 bar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
                 bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-                bar.ButtonForegroundColor = Color.FromArgb(255, 232, 224, 247);
-                bar.ButtonInactiveForegroundColor = Color.FromArgb(255, 170, 156, 193);
-                bar.ButtonHoverBackgroundColor = Color.FromArgb(255, 47, 37, 66);
-                bar.ButtonPressedBackgroundColor = Color.FromArgb(255, 63, 49, 87);
+                bar.ButtonForegroundColor = Color.FromArgb(255, 235, 239, 244);
+                bar.ButtonInactiveForegroundColor = Color.FromArgb(255, 161, 172, 187);
+                bar.ButtonHoverBackgroundColor = Color.FromArgb(255, 42, 49, 59);
+                bar.ButtonPressedBackgroundColor = Color.FromArgb(255, 54, 62, 74);
             }
         }
         catch (Exception exception)
@@ -126,7 +126,7 @@ public sealed partial class MainWindow
         StopSiteMonitor();
         _siteOptions = options;
         _lastSiteStatus = null;
-        _siteOutageAlarmQueued = false;
+        _siteOutageReported = false;
         UpdateKeepAwake();
         if (options.Url.Length == 0)
         {
@@ -194,12 +194,12 @@ public sealed partial class MainWindow
 
         if (update.State != SiteMonitorState.Unavailable)
         {
-            _siteOutageAlarmQueued = false;
+            _siteOutageReported = false;
         }
-        else if (_siteOptions is { AlertOnOutage: true } && UseMattermost && !_siteOutageAlarmQueued)
+        else if (_siteOptions is { AlertOnOutage: true } && UseMattermost && !_siteOutageReported)
         {
-            _siteOutageAlarmQueued = true;
-            EnqueueAlarm(new AlarmItem("САЙТ НЕДОСТУПЕН", $"{host}\n{update.Detail}{failures}", "Проверка сайта",
+            _siteOutageReported = true;
+            RaiseAlarm(new AlarmItem("Сайт недоступен", $"{host}\n{update.Detail}{failures}", "Проверка сайта",
                 new AlertEventDetails(null, host, "Подтверждена недоступность сайта")));
         }
     }

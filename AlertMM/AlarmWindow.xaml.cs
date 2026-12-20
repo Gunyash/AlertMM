@@ -18,11 +18,17 @@ public sealed partial class AlarmWindow : Window
 
     public event Action? Acknowledged;
 
-    public void ShowAlarm(string title, string message, int queued)
+    public int AlertCount { get; private set; } = 1;
+
+    public void ShowAlarm(string title, string message)
     {
-        AlarmTitle.Text = title;
+        AlarmTitle.Text = title switch
+        {
+            "ТРЕВОГА TELEGRAM" => "Тревога Telegram",
+            "ТРЕВОГА MATTERMOST" => "Тревога Mattermost",
+            _ => title
+        };
         AlarmMessage.Text = message;
-        SetQueueCount(queued);
         AudioStatus.Visibility = Visibility.Collapsed;
         Activate();
         NativeWindow.ShowTopmost(WinRT.Interop.WindowNative.GetWindowHandle(this));
@@ -35,10 +41,12 @@ public sealed partial class AlarmWindow : Window
         AudioStatus.Visibility = Visibility.Visible;
     }
 
-    public void SetQueueCount(int queued)
+    public void AddAlert(string source)
     {
-        QueueStatus.Text = $"В очереди ещё {queued}";
-        QueueStatus.Visibility = queued > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AlertCount++;
+        GroupStatus.Text = $"Тревог в группе: {AlertCount}. Последний источник — {source}. Все сообщения в журнале.";
+        GroupStatus.Visibility = Visibility.Visible;
+        AcknowledgeButton.Content = "Подтвердить все (пробел)";
     }
 
     public void Dismiss()

@@ -105,14 +105,31 @@ public sealed partial class MonitorConfig
 
     private static string NormalizeLegacyIpPattern(string pattern) => LegacyIpPatternSeparator.Replace(pattern, string.Empty);
 
-    public static MonitorConfig SaveSoundPath(string configPath, string soundPath, string? bundledSoundDirectory = null)
+    private static JsonObject ReadRules(string configPath, string? externalRulesPath, out string original)
+    {
+        string path = externalRulesPath ?? configPath;
+        original = File.ReadAllText(path);
+        var root = ReadConfigObject(original, path);
+        if (externalRulesPath is null) return root;
+
+        // A shared rules file must not change this computer's trusted hosts, connection settings or sound.
+        if (root.TryGetPropertyValue("rules", out var rules))
+            return new JsonObject { ["rules"] = rules?.DeepClone() };
+        foreach (string key in root.Select(field => field.Key).ToArray())
+        {
+            if (key is not ("alert_patterns" or "ignore_patterns" or "ignore_by_host")) root.Remove(key);
+        }
+        return root;
+    }
+
+    public static MonitorConfig SaveSoundPath(string configPath, string soundPath, string? bundledSoundDirectory = null,
+        string? externalRulesPath = null)
     {
         string fullPath = Path.GetFullPath(configPath);
-        string original = File.ReadAllText(fullPath);
-        var root = ReadConfigObject(original, fullPath);
+        var root = ReadRules(fullPath, externalRulesPath, out string original);
         string settingsPath = GetSettingsPath(fullPath);
         var settings = ReadSettings(settingsPath, out string? originalSettings);
-        bool separate = HasOnlyRuleLists(root);
+        bool separate = externalRulesPath is not null || HasOnlyRuleLists(root);
         var target = separate ? settings : root;
         bool nested = target["sound"] is JsonObject;
         if (target["sound"] is JsonObject sound)

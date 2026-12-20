@@ -49,6 +49,13 @@ try
     Check(Id(entries[1].Body) is null && entries[1].GetAlarmDetails().EventId == "42", "Keep IDs beyond the clip");
     Check(!AlertEventDetails.IsRecovery(entries[1].Body) && entries[1].Recovery == true, "Keep recovery status after clipping");
     Check((entries[0] with { Details = null }).GetAlarmDetails().EventId == "1", "Read legacy entries without details");
+    Check((int)JournalEntryKind.AlarmQueued == 1 && (int)JournalEntryKind.AlarmStarted == 2,
+        "Read older journals without changing the meaning of a queued or started alarm");
+    journal.Append(new(now, "Mattermost", "Alert", $"{padding}\n{recovery}", "joined",
+        AlertEventDetails.FromNotification("", recovery), JournalEntryKind.AlarmJoined));
+    var joined = journal.ReadRecent()[0];
+    Check(joined.Kind == JournalEntryKind.AlarmJoined && joined.GetAlarmDetails().EventId == "42" &&
+        joined.Recovery == true, "Keep full event metadata for an alert added to an active group");
 
     string path = Path.Combine(temp.FullName, "config.json");
     File.Copy(Path.Combine(AppContext.BaseDirectory, "config.json"), path);
@@ -82,4 +89,6 @@ finally
 {
     temp.Delete(recursive: true);
 }
+checks += ProxyChecks.Run();
+checks += ConfigPathChecks.Run();
 Console.WriteLine($"{checks} checks passed.");

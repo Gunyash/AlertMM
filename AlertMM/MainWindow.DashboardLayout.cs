@@ -5,72 +5,41 @@ namespace AlertMM;
 
 public sealed partial class MainWindow
 {
-    private double _dashboardWidth;
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        OverviewPage.Visibility = sender.SelectedItem == OverviewTab ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = sender.SelectedItem == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
+        JournalPage.Visibility = sender.SelectedItem == JournalTab ? Visibility.Visible : Visibility.Collapsed;
+        if (sender.SelectedItem == JournalTab) _ = LoadJournalAsync();
+    }
 
     private void UpdateDashboardLayout(double width)
     {
-        _dashboardWidth = width;
-        bool twoColumns = width >= 720;
-        Skyline.Visibility = width >= 620 ? Visibility.Visible : Visibility.Collapsed;
-        StatusTiles.ColumnDefinitions[1].Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        StatusTiles.ColumnSpacing = twoColumns ? 10 : 0;
-        SetDashboardRows(StatusTiles, twoColumns ? 2 : 4);
-        PlaceDashboardCard(TelegramMonitorTile, twoColumns ? 0 : 2, twoColumns ? 1 : 0);
-        PlaceDashboardCard(TelegramConnectionTile, twoColumns ? 1 : 3, twoColumns ? 1 : 0);
-
-        ConfigActions.Orientation = width >= 780 ? Orientation.Horizontal : Orientation.Vertical;
-        ToolActions.Orientation = width >= 640 ? Orientation.Horizontal : Orientation.Vertical;
-        FooterActions.Orientation = width >= 800 ? Orientation.Horizontal : Orientation.Vertical;
-        UpdateLatestCardsLayout();
-    }
-
-    private void UpdateLatestCardsLayout()
-    {
-        bool mattermost = LatestNotificationCard.Visibility == Visibility.Visible;
-        bool telegram = TelegramLatestCard.Visibility == Visibility.Visible;
-        bool both = mattermost && telegram;
-        bool any = mattermost || telegram;
-        bool twoColumns = _dashboardWidth >= 720 && any;
-        DashboardSecondColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        DashboardCards.ColumnSpacing = twoColumns ? 10 : 0;
-
-        if (both)
+        bool wide = width >= 760;
+        int rows = wide ? 2 : 4;
+        while (StatusTiles.RowDefinitions.Count < rows)
+            StatusTiles.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        while (StatusTiles.RowDefinitions.Count > rows)
+            StatusTiles.RowDefinitions.RemoveAt(rows);
+        foreach (var grid in new[] { StatusTiles, DashboardCards, Preferences })
         {
-            SetDashboardRows(DashboardCards, twoColumns ? 2 : 3);
-            PlaceDashboardCard(LatestNotificationCard, 0, 0);
-            PlaceDashboardCard(TelegramLatestCard, twoColumns ? 0 : 1, twoColumns ? 1 : 0);
-            PlaceDashboardCard(BrightnessCard, twoColumns ? 1 : 2, 0, twoColumns ? 2 : 1);
+            grid.ColumnDefinitions[1].Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            grid.ColumnSpacing = wide ? 12 : 0;
+            grid.RowSpacing = wide && grid != StatusTiles ? 0 : 12;
         }
-        else
-        {
-            int latestRow = any && !twoColumns ? 1 : 0;
-            int latestColumn = twoColumns ? 1 : 0;
-            SetDashboardRows(DashboardCards, latestRow + 1);
-            PlaceDashboardCard(BrightnessCard, 0, 0);
-            PlaceDashboardCard(LatestNotificationCard, latestRow, latestColumn);
-            PlaceDashboardCard(TelegramLatestCard, latestRow, latestColumn);
-        }
+        Grid.SetColumn(TelegramMonitorTile, wide ? 1 : 0);
+        Grid.SetRow(TelegramMonitorTile, wide ? 0 : 2);
+        Grid.SetColumn(TelegramConnectionTile, wide ? 1 : 0);
+        Grid.SetRow(TelegramConnectionTile, wide ? 1 : 3);
+        Grid.SetColumn(TelegramLatestCard, wide ? 1 : 0);
+        Grid.SetRow(TelegramLatestCard, wide ? 0 : 1);
+        Grid.SetColumn(BrightnessCard, wide ? 1 : 0);
+        Grid.SetRow(BrightnessCard, wide ? 0 : 1);
 
-        bool compactPresets = _dashboardWidth < (twoColumns && !both ? 820 : 425);
-        BrightnessActions.Orientation = compactPresets ? Orientation.Vertical : Orientation.Horizontal;
-    }
-
-    private static void SetDashboardRows(Grid grid, int count)
-    {
-        while (grid.RowDefinitions.Count < count)
-        {
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
-        }
-        while (grid.RowDefinitions.Count > count)
-        {
-            grid.RowDefinitions.RemoveAt(grid.RowDefinitions.Count - 1);
-        }
-    }
-
-    private static void PlaceDashboardCard(FrameworkElement card, int row, int column, int columnSpan = 1)
-    {
-        Grid.SetRow(card, row);
-        Grid.SetColumn(card, column);
-        Grid.SetColumnSpan(card, columnSpan);
+        ConfigActions.Orientation = width >= 720 ? Orientation.Horizontal : Orientation.Vertical;
+        ToolActions.Orientation = width >= 540 ? Orientation.Horizontal : Orientation.Vertical;
+        BrightnessActions.Orientation = (wide ? width / 2 : width) >= 432 ? Orientation.Horizontal : Orientation.Vertical;
+        JournalActions.Orientation = width >= 580 ? Orientation.Horizontal : Orientation.Vertical;
+        TestButtonText.Visibility = width >= 620 ? Visibility.Visible : Visibility.Collapsed;
     }
 }

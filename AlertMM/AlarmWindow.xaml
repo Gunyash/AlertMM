@@ -15,7 +15,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <FontIcon Glyph="&#xEA8F;" Foreground="{ThemeResource AlarmAccent}" FontSize="15"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Text="ALERTMM" CharacterSpacing="150" FontWeight="SemiBold"
+                        <TextBlock Text="AlertMM" FontWeight="SemiBold"
                                    Foreground="{ThemeResource AlarmAccent}" />
                     </StackPanel>
                     <TextBlock x:Name="AlarmTitle" FontSize="35" FontWeight="SemiBold" TextWrapping="Wrap"
@@ -27,7 +27,8 @@
                 <StackPanel Grid.Row="2" Spacing="8">
                     <TextBlock x:Name="AudioStatus" TextWrapping="Wrap" Foreground="{ThemeResource AlarmAccent}"
                                Visibility="Collapsed" />
-                    <TextBlock x:Name="QueueStatus" Foreground="{ThemeResource DashboardMuted}" Visibility="Collapsed" />
+                    <TextBlock x:Name="GroupStatus" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource DashboardMuted}" Visibility="Collapsed" />
                     <Button x:Name="AcknowledgeButton" Padding="18,10" CornerRadius="9" FontSize="17"
                             Background="{ThemeResource DashboardActionFill}" Foreground="{ThemeResource DashboardActionText}"
                             Content="Подтвердить (пробел)" Click="OnAcknowledgeClick" />

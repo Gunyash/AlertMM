@@ -1,4 +1,6 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace AlertMM;
 
@@ -18,10 +20,16 @@ public sealed partial class MainWindow
     };
 
     private static void SetTileStatus(
-        InfoBar status, string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
+        TextBlock status, string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
     {
-        status.Severity = severity;
-        status.Title = title;
-        status.Message = message;
+        var key = severity switch
+        {
+            InfoBarSeverity.Success => "SuccessAccent",
+            InfoBarSeverity.Warning => "WarningAccent",
+            InfoBarSeverity.Error => "AlarmAccent",
+            _ => "DashboardMuted"
+        };
+        status.Foreground = (Brush)Application.Current.Resources[key];
+        status.Text = title is MonitoringOff or AvailabilityOff ? message : $"{title} · {message}";
     }
 }

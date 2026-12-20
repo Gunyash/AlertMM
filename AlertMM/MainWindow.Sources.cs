@@ -263,12 +263,12 @@ public sealed partial class MainWindow
                 Log("WARN", "telegram.connection", $"{exception.GetType().Name} (0x{exception.HResult:X8}). {detail}");
 
                 var now = DateTimeOffset.UtcNow;
-                if (UseTelegram && TelegramConnectionEnabled && outage && _alarmWindow is null &&
+                if (UseTelegram && TelegramConnectionEnabled && outage &&
                     (lastAlarm is null || options.RealertIntervalSeconds > 0 &&
                         now - lastAlarm >= TimeSpan.FromSeconds(options.RealertIntervalSeconds)))
                 {
                     lastAlarm = now;
-                    EnqueueAlarm(new AlarmItem("НЕТ СВЯЗИ С TELEGRAM", detail, "Проверка Telegram"));
+                    RaiseAlarm(new AlarmItem("Нет связи с Telegram", detail, "Проверка Telegram"));
                 }
             }
 

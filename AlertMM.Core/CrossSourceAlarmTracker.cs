@@ -6,7 +6,7 @@ public sealed class CrossSourceAlarmTracker
     private readonly Dictionary<(string EventId, bool Recovery), (bool Telegram, string Source)> _alarms = new();
     private readonly Queue<(string EventId, bool Recovery)> _order = new();
 
-    // Called for messages whose rules request an alarm, on the same thread that owns the alarm queue.
+    // Called on the UI thread only for messages whose rules request an alarm.
     public string? Register(string eventId, bool recovery, bool telegram, string source)
     {
         var key = (eventId, recovery);
