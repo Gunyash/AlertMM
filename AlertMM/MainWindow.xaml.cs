@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
+        _motionHandler = TrackCursor;
         InitializeComponent();
         SizeForDisplay();
         string localFolder = GetLocalFolder();
@@ -103,6 +104,7 @@ public sealed partial class MainWindow : Window
         }
 
         _loaded = true;
+        InitializeAppearance();
         LoadSourceSelection();
         _ = RefreshStartupAsync();
         RestoreRecentNotifications();
@@ -238,6 +240,7 @@ public sealed partial class MainWindow : Window
         }
 
         AppendJournal(new JournalEntry(createdAt, source, title, body, result, details));
+        PulseSignal();
         if (shouldAlarm)
         {
             result = RaiseAlarm(new AlarmItem(telegram ? "ТРЕВОГА TELEGRAM" : "ТРЕВОГА MATTERMOST", text, source, details));
@@ -378,6 +381,7 @@ public sealed partial class MainWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closed = true;
+        StopAppearance();
         _trayIcon?.Dispose();
         _configReloadNoticeTimer?.Stop();
         _brightnessTimer?.Stop();

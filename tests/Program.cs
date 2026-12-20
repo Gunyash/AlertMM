@@ -91,4 +91,15 @@ finally
 }
 checks += ProxyChecks.Run();
 checks += ConfigPathChecks.Run();
+var classic = Appearance.Restore(null, null, null);
+Check(classic == new Appearance(DashboardTheme.Classic, true, 60) && !classic.Animate(true, false, true, false), "Static default");
+Check(Appearance.Restore(99, false, 130) == new Appearance(DashboardTheme.Classic, false, 100), "Unknown theme and intensity");
+foreach (var theme in new[] { DashboardTheme.Radar, DashboardTheme.Ascii, DashboardTheme.Winter })
+{
+    var style = Appearance.Restore((int)theme, true, 0);
+    Check(style.Theme == theme && style.Strength == 10 && style.Animate(true, false, true, false), "Restore active theme");
+    Check(!style.Animate(false, false, true, false) && !style.Animate(true, true, true, false), "Pause in tray or minimized");
+    Check(!style.Animate(true, false, false, false) && !style.Animate(true, false, true, true) &&
+          !(style with { Motion = false }).Animate(true, false, true, false), "Respect reduced motion and contrast");
+}
 Console.WriteLine($"{checks} checks passed.");
