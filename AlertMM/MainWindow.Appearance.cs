@@ -45,7 +45,7 @@ public sealed partial class MainWindow
         MotionSwitch.Toggled += (_, _) => ChangeAppearance();
         Strength.ValueChanged += (_, _) => ChangeAppearance();
         Sky.SizeChanged += (_, _) => BuildScene();
-        TraceBand.SizeChanged += (_, _) => DrawSignal();
+        TraceBand.SizeChanged += (_, _) => BuildBand();
         _frames.Tick += OnFrame;
         AppWindow.Changed += OnDisplayChanged;
         Root.ActualThemeChanged += OnSystemThemeChanged;
@@ -71,8 +71,8 @@ public sealed partial class MainWindow
         if (previous.Theme == _look.Theme && previous.Motion == _look.Motion)
         {
             StrengthLabel.Text = $"{_look.Strength} %";
-            Sky.Opacity = .16 + Power * .68;
-            DrawSignal();
+            Sky.Opacity = SkyOpacity;
+            DrawBand();
         }
         else ApplyAppearance();
         try
@@ -99,12 +99,13 @@ public sealed partial class MainWindow
     private void ApplyAppearance()
     {
         if (_closed) return;
-        var (background, panel, accent) = _look.Theme switch
+        var (background, panel, accent, tab) = _look.Theme switch
         {
-            DashboardTheme.Radar => (0x0B1519, 0x16282E, 0x63E1CD),
-            DashboardTheme.Ascii => (0x101510, 0x1C261E, 0xBCED8C),
-            DashboardTheme.Winter => (0x0C1426, 0x1A2942, 0xACDFFF),
-            _ => (0x14181E, 0x1E242C, 0x91CAFF)
+            DashboardTheme.Radar => (0x0B1519, 0x16282E, 0x63E1CD, 0x185550),
+            DashboardTheme.Ascii => (0x101510, 0x1C261E, 0xBCED8C, 0x385134),
+            DashboardTheme.Winter => (0x0C1426, 0x1A2942, 0xACDFFF, 0x325777),
+            DashboardTheme.Horizon => (0x0B0B20, 0x171731, 0xCCC4FF, 0x5947D5),
+            _ => (0x14181E, 0x1E242C, 0x91CAFF, 0x344960)
         };
         bool classic = _look.Theme == DashboardTheme.Classic;
         bool contrast = _contrast = _access.HighContrast;
@@ -114,15 +115,18 @@ public sealed partial class MainWindow
         MotionSwitch.IsEnabled = !classic && !contrast && _ui.AnimationsEnabled;
         StrengthLabel.Text = $"{_look.Strength} %";
         var resources = (ResourceDictionary)Application.Current.Resources.ThemeDictionaries["Default"];
-        static Color Tint(int rgb, byte alpha = 255) => Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        bool horizon = _look.Theme == DashboardTheme.Horizon;
         ((SolidColorBrush)resources["DashboardBackground"]).Color = Tint(background);
-        ((SolidColorBrush)resources["DashboardPanel"]).Color = Tint(panel, classic ? (byte)255 : (byte)211);
+        ((SolidColorBrush)resources["DashboardPanel"]).Color = Tint(panel, (byte)(classic ? 255 : horizon ? 143 : 211));
+        ((SolidColorBrush)resources["DashboardTab"]).Color = Tint(tab);
+        ((SolidColorBrush)resources["DashboardActionFill"]).Color = Tint(accent);
+        ((SolidColorBrush)resources["DashboardMuted"]).Color = Tint(horizon ? 0xD6D5F2 : 0xB0BDCD);
         ((SolidColorBrush)resources["DashboardLine"]).Color = classic ? Tint(0xFFFFFF, 22) : Tint(accent, 42);
         ((SolidColorBrush)resources["DashboardAccent"]).Color = _ink.Color = Tint(accent);
         var font = new FontFamily(_look.Theme == DashboardTheme.Ascii ? "Consolas" : "Segoe UI Variable");
         LatestText.FontFamily = TelegramLatestText.FontFamily = font;
-        SignalTrace.Stroke = _ink;
         _pulse = -2;
+        BuildBand();
         BuildScene();
         UpdateFrames();
     }
@@ -154,22 +158,26 @@ public sealed partial class MainWindow
         DrawScene();
     }
 
+    private static Color Tint(int rgb, byte alpha = 255) =>
+        Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private double SkyOpacity => _look.Theme == DashboardTheme.Horizon ? .45 + Power * .55 : .16 + Power * .68;
     private const string Glyphs = ".:;+*/01<>#";
     private double Power => _look.Strength / 100.0;
 
     private void BuildScene()
     {
         Sky.Children.Clear();
+        Sky.Background = null;
         _stars.Clear();
         _echo = null;
         double w = Sky.ActualWidth, h = Sky.ActualHeight;
         bool active = !_closed && _look.Theme != DashboardTheme.Classic && !_access.HighContrast;
-        SignalTrace.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active || w < 1 || h < 1) return;
         Sky.Clip = new RectangleGeometry { Rect = new Rect(0, 0, w, h) };
-        Sky.Opacity = .16 + Power * .68;
+        Sky.Opacity = SkyOpacity;
         var random = new Random(2300);
-        if (_look.Theme == DashboardTheme.Radar)
+        if (_look.Theme == DashboardTheme.Horizon) BuildHorizon(w, h, random);
+        else if (_look.Theme == DashboardTheme.Radar)
         {
             for (int x = 0; x < w; x += 44)
                 Sky.Children.Add(new Line { X1 = x, X2 = x, Y2 = h, Stroke = _ink, Opacity = .19 });
@@ -251,28 +259,6 @@ public sealed partial class MainWindow
                 move.Y = y;
             }
         }
-        DrawSignal();
-    }
-
-    private void DrawSignal()
-    {
-        double w = TraceBand.ActualWidth, h = TraceBand.ActualHeight;
-        if (SignalTrace.Visibility != Visibility.Visible || w < 64 || h < 10)
-        {
-            SignalTrace.Points = new PointCollection();
-            return;
-        }
-        double boost = Math.Max(0, 1 - (_time - _pulse) / 1.5);
-        var points = new PointCollection();
-        for (int i = 0; i <= 160; i++)
-        {
-            double t = i / 160.0;
-            double phase = t * Math.Tau;
-            double wave = .7 * Math.Sin(phase * 3 - _time * 2.6) + .3 * Math.Sin(phase * 5 + _time * 1.8);
-            double amplitude = Math.Sin(Math.PI * t) * (.22 + .22 * boost);
-            points.Add(new Point(t * w, h * (.5 - wave * amplitude)));
-        }
-        SignalTrace.Points = points;
-        SignalTrace.Opacity = .28 + Power * .7;
+        DrawBand();
     }
 }

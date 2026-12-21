@@ -6,6 +6,63 @@
     <Grid x:Name="Root" Background="{ThemeResource DashboardBackground}" RowDefinitions="Auto,Auto,*,Auto"
           Loaded="OnLoaded" SizeChanged="OnDashboardSizeChanged">
         <Grid.Resources>
+            <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DashboardLine}" />
+            </Style>
+            <Style x:Key="TabStyle" TargetType="SelectorBarItem">
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualMargin" Value="-2" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="SelectorBarItem">
+                            <Grid x:Name="PART_ContainerRoot" CornerRadius="7" Padding="15,6" Background="Transparent">
+                                <Grid.BackgroundTransition>
+                                    <BrushTransition Duration="0:0:0.16" />
+                                </Grid.BackgroundTransition>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CombinedStates">
+                                        <VisualState x:Name="UnselectedNormal" />
+                                        <VisualState x:Name="UnselectedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="UnselectedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource DashboardTab}" />
+                                                <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource DashboardTabText}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="SelectedNormal">
+                                            <VisualState.Setters>
+                                                <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource DashboardTab}" />
+                                                <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource DashboardTabText}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="SelectedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource DashboardTab}" />
+                                                <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource DashboardTabText}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="SelectedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource DashboardTab}" />
+                                                <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource DashboardTabText}" />
+                                                <Setter Target="PART_TextVisual.Opacity" Value="0.8" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <TextBlock x:Name="PART_TextVisual" Text="{TemplateBinding Text}" FontWeight="SemiBold"
+                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style x:Key="PanelFrame" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource DashboardPanel}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource DashboardLine}" />
@@ -28,16 +85,17 @@
                 <TextBlock x:Name="AppVersionText" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource DashboardMuted}" />
             </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="12,4,24,8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DashboardLine}">
-            <Canvas x:Name="TraceBand" Margin="260,0,24,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                <Polyline x:Name="SignalTrace" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-            </Canvas>
-            <SelectorBar x:Name="MainTabs" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="Разделы AlertMM">
-                <SelectorBarItem x:Name="OverviewTab" Text="Обзор" />
-                <SelectorBarItem x:Name="JournalTab" Text="Журнал" />
-                <SelectorBarItem x:Name="SettingsTab" Text="Настройки" />
-            </SelectorBar>
-            <Button x:Name="TestButton" Grid.Column="1" Click="OnTestClick" IsEnabled="False" CornerRadius="8"
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Padding="24,4,24,8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DashboardLine}">
+            <Border Background="{ThemeResource DashboardPanel}" BorderBrush="{ThemeResource DashboardLine}" BorderThickness="1"
+                    Padding="3" CornerRadius="11" VerticalAlignment="Center">
+                <SelectorBar x:Name="MainTabs" AutomationProperties.Name="Разделы AlertMM">
+                    <SelectorBarItem x:Name="OverviewTab" Text="Обзор" Style="{StaticResource TabStyle}" />
+                    <SelectorBarItem x:Name="JournalTab" Text="Журнал" Style="{StaticResource TabStyle}" />
+                    <SelectorBarItem x:Name="SettingsTab" Text="Настройки" Style="{StaticResource TabStyle}" />
+                </SelectorBar>
+            </Border>
+            <Canvas x:Name="TraceBand" Grid.Column="1" Margin="20,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+            <Button x:Name="TestButton" Grid.Column="2" Click="OnTestClick" IsEnabled="False" CornerRadius="8"
                     AutomationProperties.Name="Проверить тревогу" ToolTipService.ToolTip="Проверить тревогу">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xEA8F;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
@@ -166,6 +224,7 @@
                                 <ComboBoxItem Content="Радар" />
                                 <ComboBoxItem Content="ASCII" />
                                 <ComboBoxItem Content="Зима" />
+                                <ComboBoxItem Content="Horizon" />
                             </ComboBox>
                             <ToggleSwitch x:Name="MotionSwitch" OnContent="Анимация" OffContent="Анимация"
                                           AutomationProperties.Name="Анимация фона" />
@@ -184,7 +243,7 @@
                         <TextBlock Text="Общие правила" Style="{StaticResource SectionHeading}" />
                         <TextBlock x:Name="ConfigPathText" IsTextSelectionEnabled="True" FontFamily="Consolas" TextWrapping="Wrap" />
                         <StackPanel x:Name="ConfigActions" Spacing="8">
-                            <Button Content="Выбрать JSON…" Click="OnChooseConfigClick" Style="{StaticResource AccentButtonStyle}" />
+                            <Button Content="Выбрать JSON…" Click="OnChooseConfigClick" CornerRadius="8" Background="{ThemeResource DashboardActionFill}" Foreground="{ThemeResource DashboardActionText}" Style="{StaticResource AccentButtonStyle}" />
                             <Button Content="Открыть файл" Click="OnOpenConfigClick" />
                             <Button Content="Перечитать конфиг" Click="OnReloadConfigClick" />
                             <Button x:Name="DefaultConfigButton" Content="Вернуть стандартный" Click="OnDefaultConfigClick" />

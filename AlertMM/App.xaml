@@ -12,6 +12,8 @@
                     <SolidColorBrush x:Key="DashboardBackground" Color="#14181E" />
                     <SolidColorBrush x:Key="DashboardPanel" Color="#1E242C" />
                     <SolidColorBrush x:Key="DashboardLine" Color="#16FFFFFF" />
+                    <SolidColorBrush x:Key="DashboardTab" Color="#30475E" />
+                    <SolidColorBrush x:Key="DashboardTabText" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DashboardMuted" Color="#B0BDCD" />
                     <SolidColorBrush x:Key="DashboardAccent" Color="#91CAFF" />
                     <SolidColorBrush x:Key="DashboardActionFill" Color="#91CAFF" />
@@ -24,6 +26,8 @@
                     <SolidColorBrush x:Key="DashboardBackground" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="DashboardPanel" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="DashboardLine" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="DashboardTab" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="DashboardTabText" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="DashboardMuted" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="DashboardAccent" Color="{ThemeResource SystemColorHotlightColor}" />
                     <SolidColorBrush x:Key="DashboardActionFill" Color="{ThemeResource SystemColorHighlightColor}" />

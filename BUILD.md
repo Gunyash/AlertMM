@@ -51,7 +51,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\New-Release.ps
 Первая запись для новой версии в `CHANGELOG.md` должна начинаться с заголовка вида `## 2.5.0.0 — дата`. Текст до следующей версии попадёт в диалог обновления. Используйте обычный текст. Скрипт подписывает сведения о версии, изменениях и контрольных суммах. После упаковки проверьте оба файла вместе.
 
 ```powershell
-$base = 'AlertMM-2.5.1.0-x64'
+$base = 'AlertMM-2.6.0.0-x64'
 $feed = "AlertMM/AppPackages/$base/alertmm-update.json"
 $zip = "AlertMM/AppPackages/$base.zip"
 dotnet run --project tests/AlertMM.Checks.csproj -c Release -- --verify-release $feed $zip

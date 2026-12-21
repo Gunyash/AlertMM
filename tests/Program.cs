@@ -127,10 +127,18 @@ foreach (var (width, height) in new[] { (1175, 850), (3840, 2160), (580, 960) })
     var (cols, rows) = Appearance.AsciiGrid(width, height);
     Check(cols * rows < 800 && rows >= 18 && Math.Abs(width / (double)cols - height / (double)rows) < 5, "ASCII covers the full viewport");
 }
+Check(Enumerable.Range(0, 18).Count(i => Appearance.LampBrightness(5.5, i, 18) < .99) == 2 &&
+      Appearance.LampBrightness(5.425, 4, 18) is > .67 and < .69 &&
+      Appearance.LampBrightness(0, 0, 2) == 1 && Appearance.LampBrightness(8, 4, 18) > .999,
+      "Only two winter lights gently dim, with long steady intervals");
 var classic = Appearance.Restore(null, null, null);
 Check(classic == new Appearance(DashboardTheme.Classic, true, 60) && !classic.Animate(true, false, true, false), "Static default");
 Check(Appearance.Restore(99, false, 130) == new Appearance(DashboardTheme.Classic, false, 100), "Unknown theme and intensity");
-foreach (var theme in new[] { DashboardTheme.Radar, DashboardTheme.Ascii, DashboardTheme.Winter })
+Check(Appearance.Restore(1, true, 60).Theme == DashboardTheme.Radar &&
+      Appearance.Restore(2, true, 60).Theme == DashboardTheme.Ascii &&
+      Appearance.Restore(3, true, 60).Theme == DashboardTheme.Winter &&
+      Appearance.Restore(4, true, 60).Theme == DashboardTheme.Horizon, "Saved theme IDs survive upgrades");
+foreach (var theme in new[] { DashboardTheme.Radar, DashboardTheme.Ascii, DashboardTheme.Winter, DashboardTheme.Horizon })
 {
     var style = Appearance.Restore((int)theme, true, 0);
     Check(style.Theme == theme && style.Strength == 10 && style.Animate(true, false, true, false), "Restore active theme");
