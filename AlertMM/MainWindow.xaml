@@ -246,10 +246,23 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border Style="{StaticResource PanelFrame}" Padding="16,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock x:Name="UpdateStatus" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="CheckUpdateButton" Grid.Column="1" Content="Проверить обновления"
+                                VerticalAlignment="Center" Click="OnCheckUpdateClick" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
         <StackPanel Grid.Row="3" Spacing="4" Padding="24,8,24,12" BorderBrush="{ThemeResource DashboardLine}" BorderThickness="0,1,0,0">
+            <InfoBar x:Name="UpdateNotice" IsOpen="False" IsClosable="True">
+                <InfoBar.ActionButton>
+                    <Button x:Name="UpdateDetails" Content="Что нового" Click="OnUpdateDetailsClick" />
+                </InfoBar.ActionButton>
+            </InfoBar>
             <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="{ThemeResource DashboardMuted}" IsTextSelectionEnabled="True" />
             <TextBlock x:Name="SoundStateText" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource WarningAccent}" />
             <TextBlock x:Name="StorageNote" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource WarningAccent}" />

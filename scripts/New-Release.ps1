@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $releasePath) {
 if ($LASTEXITCODE -ne 0) { throw 'AlertMM checks failed.' }
 
 if (-not $PackagePath) {
-    & dotnet build $project -c Release -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true -p:DebugType=None -p:DebugSymbols=false
+    & dotnet build $project -c Release -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true -p:DebugType=None -p:DebugSymbols=false --no-incremental "-p:PathMap=$root=/_/AlertMM"
     if ($LASTEXITCODE -ne 0) { throw 'The MSIX build failed.' }
 
     $packageBase = 'AlertMM_{0}_x64' -f $identity.Version
@@ -115,6 +115,31 @@ try {
     $zip = Join-Path $stage "$releaseBase.zip"
     $files = @(Get-ChildItem -LiteralPath $stage -File | Select-Object -ExpandProperty FullName)
     Compress-Archive -LiteralPath $files -DestinationPath $zip -CompressionLevel Optimal
+    $changes = [IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'))
+    $version = [regex]::Escape($identity.Version)
+    $notes = [regex]::Match($changes, "(?ms)^## $version [^\n]*\n(.*?)(?=^## |\z)").Groups[1].Value.Trim()
+    if (-not $notes) { throw 'Missing changelog entry for this version.' }
+    $payload = [Text.Encoding]::UTF8.GetBytes(([ordered]@{
+        Version = $identity.Version
+        Notes = $notes
+        ZipSha256 = (Get-FileHash -LiteralPath $zip).Hash
+        PackageSha256 = (Get-FileHash -LiteralPath $signedPackage).Hash
+    } | ConvertTo-Json -Compress))
+    $key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
+    try {
+        $signature = $key.SignData($payload, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    } finally { $key.Dispose() }
+    $feed = Join-Path $stage 'alertmm-update.json'
+    [ordered]@{
+        Payload = [Convert]::ToBase64String($payload)
+        Signature = [Convert]::ToBase64String($signature)
+        Certificate = [Convert]::ToBase64String($certificate.Export('Cert'))
+    } | ConvertTo-Json -Compress | Set-Content -LiteralPath $feed -Encoding ASCII
+    if ((Get-Item -LiteralPath $feed).Length -gt 65536) { throw 'Release notes too long.' }
+    $feedDirectory = Join-Path $packagesDirectory $releaseBase
+    New-Item -Path $feedDirectory -ItemType Directory -Force | Out-Null
+    Move-Item -LiteralPath $feed -Destination $feedDirectory
+    Write-Host "Publish alertmm-update.json alongside the ZIP from $feedDirectory"
     Move-Item -LiteralPath $zip -Destination $releasePath
     Write-Host "Share this archive: $releasePath"
     Write-Host "Public certificate SHA-256: $((Get-FileHash -LiteralPath $publicCertificate).Hash)"

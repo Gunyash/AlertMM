@@ -91,6 +91,9 @@ finally
 }
 checks += ProxyChecks.Run();
 checks += ConfigPathChecks.Run();
+checks += UpdateChecks.Run();
+if (args is ["--verify-release", _, _] or ["--verify-online", _, _])
+    await UpdateChecks.VerifyReleaseAsync(args[1], args[2], args[0] == "--verify-online");
 foreach (var (width, height) in new[] { (1175, 850), (3840, 2160), (580, 960) })
 {
     var (cols, rows) = Appearance.AsciiGrid(width, height);

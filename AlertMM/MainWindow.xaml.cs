@@ -110,6 +110,7 @@ public sealed partial class MainWindow : Window
         _ = LoadBrightnessAsync();
         StartSoundWatch();
         await ReloadConfigAsync(_externalRulesPath, showNotice: false);
+        if (!_closed) StartUpdateChecks();
     }
 
     private void OnDashboardSizeChanged(object sender, SizeChangedEventArgs args) => UpdateDashboardLayout(args.NewSize.Width);
@@ -380,6 +381,8 @@ public sealed partial class MainWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closed = true;
+        _updateLifetime.Cancel();
+        _updateTimer.Stop();
         StopAppearance();
         _trayIcon?.Dispose();
         _configReloadNoticeTimer?.Stop();
