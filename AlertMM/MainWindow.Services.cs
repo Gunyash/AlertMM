@@ -73,6 +73,10 @@ public sealed partial class MainWindow
     private void ApplyConfig(MonitorConfig config)
     {
         _monitor.Config = config;
+        MattermostSetupButton.IsEnabled = true;
+        string site = config.SiteMonitor.Url.Length == 0 ? "Адрес не задан" : new Uri(config.SiteMonitor.Url).Authority;
+        string domains = config.HasWebHosts ? string.Join(", ", config.WebHosts) : "отключены";
+        MattermostSummary.Text = $"{site} · Уведомления браузера: {domains}";
         DetailText.Text = "Правила загружены.";
         Log("INFO", "config.loaded", "Конфигурация прошла проверку.");
         UpdateControls();
@@ -119,6 +123,8 @@ public sealed partial class MainWindow
     {
         var options = configuredOptions with { Enabled = _siteEnabledOverride ?? configuredOptions.Enabled };
         SiteSwitch.IsEnabled = options.Url.Length > 0;
+        SetSiteAddress.Visibility = SiteSwitch.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
+        SiteStatus.Visibility = SiteSwitch.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (_siteOptions == options)
         {
             return;
@@ -130,7 +136,6 @@ public sealed partial class MainWindow
         UpdateKeepAwake();
         if (options.Url.Length == 0)
         {
-            SetTileStatus(SiteStatus, AvailabilityOff, "Укажите site_monitor.url в monitor-settings.json и перечитайте конфиг.");
             SiteSwitch.IsOn = false;
             return;
         }

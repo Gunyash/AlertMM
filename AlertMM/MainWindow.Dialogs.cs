@@ -8,6 +8,80 @@ namespace AlertMM;
 
 public sealed partial class MainWindow
 {
+    private async void OnMattermostSetupClick(object sender, RoutedEventArgs args)
+    {
+        if (_closed || _activeDialog != null || _monitor.Config is not { } config) return;
+        var address = new TextBox
+        {
+            Header = "Адрес сервера Mattermost", PlaceholderText = "https://chat.example.org",
+            Text = config.SiteMonitor.Url, IsSpellCheckEnabled = false, IsTextPredictionEnabled = false
+        };
+        var mode = new ComboBox
+        {
+            Header = "Уведомления Firefox, Chrome и Edge", HorizontalAlignment = HorizontalAlignment.Stretch,
+            Items = { "Домен из адреса сервера", "Отдельный список доменов", "Не принимать из браузеров" },
+            SelectedIndex = config.UsesSiteHost ? 0 : config.HasWebHosts ? 1 : 2
+        };
+        var hosts = new TextBox
+        {
+            Header = "Домены через запятую", PlaceholderText = "chat.example.org, team.example.org",
+            Text = string.Join(", ", config.WebHosts), IsSpellCheckEnabled = false,
+            Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed
+        };
+        mode.SelectionChanged += (_, _) => hosts.Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        var error = new TextBlock
+        {
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["WarningAccent"],
+            Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap
+        };
+        var dialog = CreateDialog("Настройки Mattermost", new StackPanel
+        {
+            Spacing = 12, Children =
+            {
+                address,
+                new TextBlock { Text = "Можно ввести только домен — добавим https://. Для Mattermost Desktop адрес не нужен.",
+                    TextWrapping = TextWrapping.Wrap },
+                mode, hosts,
+                new TextBlock { Text = "На вкладке «Обзор» сообщения и проверка доступности включаются отдельно.",
+                    TextWrapping = TextWrapping.Wrap },
+                error
+            }
+        });
+        dialog.PrimaryButtonText = "Сохранить";
+        dialog.CloseButtonText = "Отмена";
+        dialog.PrimaryButtonClick += (_, click) =>
+        {
+            try
+            {
+                string[]? domains = mode.SelectedIndex switch
+                {
+                    0 => null,
+                    1 => hosts.Text.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                    _ => []
+                };
+                if (mode.SelectedIndex == 1 && domains is { Length: 0 })
+                    throw new InvalidDataException("Введите хотя бы один домен без схемы и пути.");
+                var updated = MonitorConfig.SaveMattermost(_defaultConfigPath, address.Text, domains,
+                    AppContext.BaseDirectory, _externalRulesPath);
+                ++_configRevision;
+                if (updated.SiteMonitor.Url.Length == 0 && _siteEnabledOverride == true)
+                {
+                    _siteEnabledOverride = false;
+                    SaveSourcePreference(SiteMonitorSetting, false);
+                }
+                ApplyConfig(updated);
+                DetailText.Text = "Настройки Mattermost сохранены.";
+            }
+            catch (Exception e) when (IsConfigError(e) || e is InvalidCastException)
+            {
+                click.Cancel = true;
+                error.Text = e.Message;
+                error.Visibility = Visibility.Visible;
+            }
+        };
+        await ShowMainDialogAsync(dialog);
+    }
+
     private async void OnRuleTesterClick(object sender, RoutedEventArgs args)
     {
         var source = new ComboBox { Header = "Источник", Items = { "Mattermost", "Telegram" } };

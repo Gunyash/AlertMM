@@ -122,6 +122,40 @@ public sealed partial class MonitorConfig
         return root;
     }
 
+    // null inherits the site host; an explicit empty list disables browser notifications.
+    public static MonitorConfig SaveMattermost(string configPath, string address, string[]? hosts,
+        string? bundledSoundDirectory = null, string? externalRulesPath = null)
+    {
+        string url = address.Trim();
+        if (url.Length > 0)
+        {
+            if (!url.Contains("://")) url = "https://" + url;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+                || !uri.IsWellFormedOriginalString() || uri.UserInfo.Length > 0 || uri.Fragment.Length > 0
+                || uri.Port == 0 || uri.Host.Length == 0)
+                throw new InvalidDataException("Укажите домен или адрес HTTP/HTTPS без логина, пароля и фрагмента.");
+            if (hosts is null && NormalizeHost(uri.IdnHost) is null)
+                throw new InvalidDataException("Для уведомлений нужен домен вида chat.example.org. Для проверки по IP выберите отдельные домены или отключите уведомления браузера.");
+        }
+
+        string fullPath = Path.GetFullPath(configPath);
+        var rules = ReadRules(fullPath, externalRulesPath, out _);
+        if (rules.ContainsKey("site_monitor") || rules.ContainsKey("sources") || rules.ContainsKey("mattermost_web_hosts"))
+            throw new InvalidDataException("Перечитайте стандартный конфиг для переноса технических настроек.");
+        string settingsPath = GetSettingsPath(fullPath);
+        var settings = ReadSettings(settingsPath, out string? original);
+        var site = (JsonObject)(settings["site_monitor"] ??= new JsonObject());
+        site["url"] = url;
+        if (url.Length == 0) site["enabled"] = false;
+        var sources = settings["sources"] as JsonObject ?? settings;
+        if (hosts is null) sources.Remove("mattermost_web_hosts");
+        else sources["mattermost_web_hosts"] = JsonSerializer.SerializeToNode(hosts);
+
+        var config = CreateConfig(rules, settings, fullPath, bundledSoundDirectory);
+        WriteConfig(settingsPath, original, FormatConfig(settings));
+        return config;
+    }
+
     public static MonitorConfig SaveSoundPath(string configPath, string soundPath, string? bundledSoundDirectory = null,
         string? externalRulesPath = null)
     {

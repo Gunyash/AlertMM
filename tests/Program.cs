@@ -73,6 +73,34 @@ try
         Check(config.EvaluateNotification("", $"ALERT {marker}").Kind == RuleDecisionKind.Ignored, $"Ignore {marker}");
 
     string settings = Path.Combine(temp.FullName, MonitorConfig.SettingsFileName);
+    config = MonitorConfig.SaveMattermost(path, " chat.example.org ", null);
+    Check(config.SiteMonitor.Url == "https://chat.example.org" && !config.SiteMonitor.Enabled &&
+        MonitorConfig.Load(path).GetMattermostWebHost(["Title", "Body", "из chat.example.org"]) == "chat.example.org",
+        "First setup adds HTTPS and enables Firefox independently of site polling");
+    config = MonitorConfig.SaveMattermost(path, "https://new.example.org:8443/team", null);
+    foreach (var browser in Enum.GetValues<WebNotificationBrowser>())
+        Check(config.GetMattermostWebHost(["Title", "Body", "new.example.org:8443"], browser) == "new.example.org" &&
+            config.GetMattermostWebHost(["Title", "Body", "chat.example.org"], browser) is null,
+            "Changed site replaces the previous browser domain");
+    var saved = File.ReadAllText(settings);
+    foreach (var address in new[] { "https://", "ftp://chat.example.org", "https://user:pass@chat.example.org", "bad domain", "https://chat.example.org/#channel" })
+    {
+        try { MonitorConfig.SaveMattermost(path, address, null); throw new Exception("Accepted invalid address"); }
+        catch (InvalidDataException) { Check(File.ReadAllText(settings) == saved, "Invalid address leaves settings untouched"); }
+    }
+    string external = Path.Combine(temp.FullName, "shared.json");
+    File.Copy(path, external);
+    File.WriteAllText(settings, """{"site_monitor":{"interval_seconds":77,"enabled":true,"url":"https://old.example.org"},"sound_path":"custom.wav","sources":{"mattermost_web_hosts":["chat.example.org"]}}""");
+    config = MonitorConfig.SaveMattermost(path, "http://status.example.org", ["chat.example.org"], externalRulesPath: external);
+    Check(!config.UsesSiteHost && config.WebHosts.SequenceEqual(["chat.example.org"]) &&
+        config.SiteMonitor.IntervalSeconds == 77 && config.SiteMonitor.Enabled && config.ConfiguredSoundPath == "custom.wav"
+        && File.ReadAllText(path) == File.ReadAllText(external), "Preserve nested hosts, site options, local sound and shared rules");
+    MonitorConfig.SaveMattermost(path, "status.example.org", []);
+    Check(!MonitorConfig.Load(path).HasWebHosts && !MonitorConfig.Load(path).UsesSiteHost, "Explicit browser opt-out");
+    MonitorConfig.SaveMattermost(path, "new.example.org", null);
+    Check(MonitorConfig.Load(path).WebHosts.SequenceEqual(["new.example.org"]), "Remove nested override");
+    config = MonitorConfig.SaveMattermost(path, "", null);
+    Check(!config.SiteMonitor.Enabled && !config.HasWebHosts && config.IsMattermost("Mattermost.Desktop", ""), "Clear site without disabling Desktop");
     File.WriteAllText(settings, """{"sources":{"mattermost_web_hosts":["chat.example.org"]}}""");
     config = MonitorConfig.Load(path);
     Check(config.GetMattermostWebHost(["Title", "Body", "chat.example.org"]) == "chat.example.org", "Allow configured host");

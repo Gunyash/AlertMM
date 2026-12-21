@@ -73,6 +73,8 @@
                                           AutomationProperties.Name="Доступность Mattermost" Toggled="OnSiteToggled" />
                             <TextBlock x:Name="SiteStatus" Grid.Row="1" Grid.ColumnSpan="2" Text="Подготовка…" TextWrapping="Wrap"
                                        Foreground="{ThemeResource DashboardMuted}" />
+                            <HyperlinkButton x:Name="SetSiteAddress" Grid.Row="1" Grid.ColumnSpan="2" Padding="0" Visibility="Collapsed"
+                                             Content="Указать адрес Mattermost" Click="OnMattermostSetupClick" />
                         </Grid>
                     </Border>
                     <Border x:Name="TelegramConnectionTile" Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="16,8,16,12">
@@ -194,6 +196,16 @@
                             <Button Content="Настройки звука" Click="OnSoundSettingsClick" />
                         </StackPanel>
                     </StackPanel>
+                </Border>
+                <Border Style="{StaticResource PanelFrame}" Padding="16,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Mattermost" Style="{StaticResource SectionHeading}" />
+                            <TextBlock x:Name="MattermostSummary" TextWrapping="Wrap" Foreground="{ThemeResource DashboardMuted}" />
+                        </StackPanel>
+                        <Button x:Name="MattermostSetupButton" Grid.Column="1" VerticalAlignment="Center"
+                                Content="Настроить Mattermost" Click="OnMattermostSetupClick" IsEnabled="False" />
+                    </Grid>
                 </Border>
                 <Border Style="{StaticResource PanelFrame}">
                     <StackPanel Spacing="8">

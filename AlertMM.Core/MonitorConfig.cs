@@ -78,7 +78,8 @@ public sealed partial class MonitorConfig
                 $"В mattermost_web_hosts укажите только имя хоста, например chat.example.org. Недопустимое значение «{host}».")),
             StringComparer.OrdinalIgnoreCase);
         // Older profiles may specify the Mattermost site without a browser allowlist.
-        if (!sources.TryGetProperty("mattermost_web_hosts", out _) && SiteMonitor.Url.Length > 0 &&
+        UsesSiteHost = !sources.TryGetProperty("mattermost_web_hosts", out _);
+        if (UsesSiteHost && SiteMonitor.Url.Length > 0 &&
             NormalizeHost(new Uri(SiteMonitor.Url).IdnHost) is { } siteHost)
         {
             _webHosts.Add(siteHost);
@@ -124,6 +125,8 @@ public sealed partial class MonitorConfig
     public SiteMonitorOptions SiteMonitor { get; }
     public TelegramConnectionMonitorOptions TelegramConnectionMonitor { get; }
     public bool HasWebHosts => _webHosts.Count > 0;
+    public bool UsesSiteHost { get; }
+    public IEnumerable<string> WebHosts => _webHosts.Order(StringComparer.OrdinalIgnoreCase);
 
     public static MonitorConfig Load(string configPath, string? bundledSoundDirectory = null, string? externalRulesPath = null)
     {
