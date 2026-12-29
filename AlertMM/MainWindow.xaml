@@ -339,7 +339,7 @@
                             </Grid>
                             <Slider x:Name="AlarmBrightnessSlider" Minimum="1" Maximum="100" Value="80" StepFrequency="1"
                                     IsEnabled="False" AutomationProperties.Name="Яркость при тревоге, проценты"
-                                    ToolTipService.ToolTip="Если экран уже ярче, яркость не изменится. После подтверждения вернётся прежний уровень." />
+                                    ToolTipService.ToolTip="Если экран уже ярче, яркость не изменится. После тревоги уменьшите её клавишами ноутбука или кнопкой «Затемнить» на вкладке «Обзор»." />
                         </StackPanel>
                     </Border>
                 </Grid>

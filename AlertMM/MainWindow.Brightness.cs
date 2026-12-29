@@ -15,9 +15,8 @@ public sealed partial class MainWindow
     private (int Value, bool Restore)? _pendingBrightness;
     private bool _updatingBrightnessSlider;
     private bool _writingBrightness;
-    private int? _alarmTarget;
-    private bool _alarmBoost;
-    private Task<int?>? _alarmWrite;
+    private int? _pendingAlarmBrightness;
+    private enum BrightnessChange { Manual, Quick, Alarm }
 
     private void InitializeAlarmBrightness()
     {
@@ -57,64 +56,22 @@ public sealed partial class MainWindow
         }
     }
 
-    private void SetAlarmBrightness(bool active)
+    private void RaiseAlarmBrightness()
     {
-        if (_closed) return;
-        _alarmTarget = active && AlarmBrightnessBox.IsChecked == true ? (int)AlarmBrightnessSlider.Value : null;
+        if (AlarmBrightnessBox.IsChecked != true) return;
+        _pendingAlarmBrightness = (int)AlarmBrightnessSlider.Value;
         ApplyAlarmBrightness();
     }
 
-    private async void ApplyAlarmBrightness()
+    private void ApplyAlarmBrightness()
     {
-        if (_closed || _displayBrightness is not { } display || _writingBrightness || _pendingBrightness != null ||
-            _alarmWrite != null || _alarmBoost == _alarmTarget.HasValue) return;
+        if (_closed || _displayBrightness is not { } display || _writingBrightness ||
+            _pendingBrightness != null || _pendingAlarmBrightness is not int target) return;
 
-        int? target = _alarmTarget;
-        _alarmBoost = target.HasValue;
-        BrightnessSlider.IsEnabled = QuickBrightnessButton.IsEnabled = false;
-        AlarmBrightnessBox.IsEnabled = AlarmBrightnessSlider.IsEnabled = false;
-        try
-        {
-            _alarmWrite = Task.Run(() => display.Quick.SetAlarm(target, display.SetBrightness));
-            if (await _alarmWrite is int applied && !_closed)
-            {
-                _appliedBrightness = applied;
-                ShowBrightness(applied);
-                ShowBrightnessNote();
-            }
-        }
-        catch (Exception e)
-        {
-            if (_closed) return;
-            LogFailure("display.alarm.set", e);
-            BrightnessNote.Text = _alarmBoost ? "Не удалось увеличить яркость при тревоге." :
-                "Не удалось вернуть яркость после тревоги. Установите её вручную.";
-        }
-        finally
-        {
-            _alarmWrite = null;
-            if (!_closed)
-            {
-                if (!_alarmBoost)
-                {
-                    BrightnessSlider.IsEnabled = AlarmBrightnessBox.IsEnabled = true;
-                    AlarmBrightnessSlider.IsEnabled = AlarmBrightnessBox.IsChecked == true;
-                    UpdateQuickBrightnessButton(display);
-                }
-                // The alarm may have closed or reopened during the hardware operation.
-                ApplyAlarmBrightness();
-            }
-        }
-    }
-
-    private void RestoreAlarmBrightnessOnExit()
-    {
-        if (_writingBrightness || _displayBrightness is not { } display) return;
-        // Wait only for the device task; its UI continuation cannot run during shutdown.
-        try { _alarmWrite?.GetAwaiter().GetResult(); }
-        catch (Exception e) { LogFailure("display.alarm.wait", e); }
-        try { display.Quick.SetAlarm(null, display.SetBrightness); }
-        catch (Exception e) { LogFailure("display.alarm.restore", e); }
+        // An alarm can arrive while Windows is still detecting the display or applying a manual change.
+        _pendingAlarmBrightness = null;
+        _ = WriteBrightnessAsync(display, () => display.Quick.RaiseForAlarm(target, display.SetBrightness),
+            BrightnessChange.Alarm);
     }
 
     private async Task LoadBrightnessAsync()
@@ -191,7 +148,7 @@ public sealed partial class MainWindow
     private async void OnQuickBrightnessClick(object sender, RoutedEventArgs args)
     {
         if (_closed || !QuickBrightnessButton.IsEnabled || _writingBrightness || _pendingBrightness is not null || _displayBrightness is not { } display) return;
-        await WriteBrightnessAsync(display, display.Quick.Toggle, quick: true);
+        await WriteBrightnessAsync(display, display.Quick.Toggle, BrightnessChange.Quick);
     }
 
     private async void ApplyBrightness(DispatcherQueueTimer sender, object args)
@@ -206,18 +163,22 @@ public sealed partial class MainWindow
             ? display.RestoreBrightness() : display.SetBrightness(requested.Value));
     }
 
-    private async Task WriteBrightnessAsync(DisplayBrightness display, Func<int> apply, bool quick = false)
+    private async Task WriteBrightnessAsync(DisplayBrightness display, Func<int> apply,
+        BrightnessChange change = BrightnessChange.Manual)
     {
         _writingBrightness = true;
         QuickBrightnessButton.IsEnabled = false;
+        if (change == BrightnessChange.Alarm) BrightnessSlider.IsEnabled = false;
         try
         {
+            int previous = _appliedBrightness;
             _appliedBrightness = await Task.Run(apply);
-            if (!quick) display.Quick.Cancel();
+            if (change == BrightnessChange.Manual) display.Quick.Cancel();
             if (!_closed)
             {
                 ShowBrightnessNote();
-                if (quick) DetailText.Text = $"Яркость экрана · {_appliedBrightness}%";
+                if (change == BrightnessChange.Quick || DetailText.Text == $"Яркость экрана · {previous}%")
+                    DetailText.Text = $"Яркость экрана · {_appliedBrightness}%";
                 Log("INFO", "display.brightness.set", $"Яркость экрана установлена на {_appliedBrightness}%.");
             }
         }
@@ -225,9 +186,11 @@ public sealed partial class MainWindow
         {
             if (!_closed)
             {
-                BrightnessNote.Text = "Не удалось изменить яркость. Подробности в журнале диагностики.";
-                if (quick) DetailText.Text = BrightnessNote.Text;
-                LogFailure("display.brightness.set", exception);
+                bool alarm = change == BrightnessChange.Alarm;
+                BrightnessNote.Text = alarm ? "Не удалось увеличить яркость при тревоге." :
+                    "Не удалось изменить яркость. Подробности в журнале диагностики.";
+                if (change == BrightnessChange.Quick) DetailText.Text = BrightnessNote.Text;
+                LogFailure(alarm ? "display.alarm.set" : "display.brightness.set", exception);
             }
         }
         finally
@@ -235,6 +198,7 @@ public sealed partial class MainWindow
             _writingBrightness = false;
             if (!_closed)
             {
+                if (change == BrightnessChange.Alarm) BrightnessSlider.IsEnabled = true;
                 if (_pendingBrightness is null)
                 {
                     ShowBrightness(_appliedBrightness);

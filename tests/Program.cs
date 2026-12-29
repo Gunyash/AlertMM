@@ -121,6 +121,10 @@ checks += ProxyChecks.Run();
 checks += ConfigPathChecks.Run();
 checks += UpdateChecks.Run();
 checks += BrightnessChecks.Run();
+int panel = 30;
+var limitedPanel = new QuickBrightness(10, () => ((uint)panel, panel), value => panel = (int)value);
+Check(limitedPanel.Toggle() == 10 && limitedPanel.RaiseForAlarm(5, _ => throw new InvalidOperationException()) == 10 &&
+      limitedPanel.Toggle() == 30, "Keep the restore button if the alarm target is below the display minimum");
 if (args is ["--verify-release", _, _] or ["--verify-online", _, _])
     await UpdateChecks.VerifyReleaseAsync(args[1], args[2], args[0] == "--verify-online");
 foreach (var (width, height) in new[] { (1175, 850), (3840, 2160), (580, 960) })
