@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Threading;
+using AlertMM.Core;
 
 namespace AlertMM;
 
@@ -31,7 +32,8 @@ internal sealed class PhysicalMonitorBrightness(nint logicalMonitor, string devi
             string description = string.IsNullOrWhiteSpace(monitor.Description)
                 ? "Основной монитор" : monitor.Description.Trim();
             return new DisplayBrightness(brightness.Percent, 0, 100, description,
-                controller.SetBrightness, controller.RestoreBrightness);
+                controller.SetBrightness, new QuickBrightness(brightness.Minimum,
+                    controller.ReadBrightness, controller.WriteBrightness), controller.RestoreBrightness);
         }
         finally
         {
@@ -43,7 +45,15 @@ internal sealed class PhysicalMonitorBrightness(nint logicalMonitor, string devi
 
     private int RestoreBrightness() => WriteBrightness(initial.Level);
 
-    private int WriteBrightness(uint level)
+    private (uint, int) ReadBrightness()
+    {
+        var current = AccessBrightness(null);
+        return (current.Level, current.Percent);
+    }
+
+    private int WriteBrightness(uint level) => AccessBrightness(level).Percent;
+
+    private NativeBrightness AccessBrightness(uint? requested)
     {
         if (OpenSinglePhysicalMonitor(logicalMonitor) is not { } monitor)
         {
@@ -63,7 +73,7 @@ internal sealed class PhysicalMonitorBrightness(nint logicalMonitor, string devi
                 throw new InvalidOperationException("Не удалось подтвердить диапазон яркости выбранного монитора.");
             }
 
-            if (current.Level == level) return current.Percent;
+            if (requested is not { } level || current.Level == level) return current;
             if (!SetMonitorBrightness(monitor.Handle, level))
             {
                 throw new Win32Exception(Marshal.GetLastPInvokeError(), "Не удалось изменить яркость монитора через DDC/CI.");
@@ -74,7 +84,7 @@ internal sealed class PhysicalMonitorBrightness(nint logicalMonitor, string devi
                 if (attempt > 0) Thread.Sleep(50);
                 if (TryRead(monitor.Handle, out var applied) && applied.Level == level)
                 {
-                    return applied.Percent;
+                    return applied;
                 }
             }
 

@@ -72,7 +72,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool CanRestart => !_closed && _alarmWindow is null && !_telegramSetupOpen &&
+    private bool CanRestart => !_closed && _alarmWindow is null && _alarmWrite is null && !_telegramSetupOpen &&
         _activeDialog is null && !_closePromptOpen && AppWindow.IsVisible;
 
     private async Task OfferUpdateAsync()

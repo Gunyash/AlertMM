@@ -120,6 +120,7 @@ finally
 checks += ProxyChecks.Run();
 checks += ConfigPathChecks.Run();
 checks += UpdateChecks.Run();
+checks += BrightnessChecks.Run();
 if (args is ["--verify-release", _, _] or ["--verify-online", _, _])
     await UpdateChecks.VerifyReleaseAsync(args[1], args[2], args[0] == "--verify-online");
 foreach (var (width, height) in new[] { (1175, 850), (3840, 2160), (580, 960) })
@@ -132,13 +133,30 @@ Check(Enumerable.Range(0, 18).Count(i => Appearance.LampBrightness(5.5, i, 18) <
       Appearance.LampBrightness(0, 0, 2) == 1 && Appearance.LampBrightness(8, 4, 18) > .999,
       "Only two winter lights gently dim, with long steady intervals");
 var classic = Appearance.Restore(null, null, null);
-Check(classic == new Appearance(DashboardTheme.Classic, true, 60) && !classic.Animate(true, false, true, false), "Static default");
+Check(classic == new Appearance(DashboardTheme.Classic, true, 60) && classic.Animate(true, false, true, false), "Classic pulse by default");
 Check(Appearance.Restore(99, false, 130) == new Appearance(DashboardTheme.Classic, false, 100), "Unknown theme and intensity");
 Check(Appearance.Restore(1, true, 60).Theme == DashboardTheme.Radar &&
       Appearance.Restore(2, true, 60).Theme == DashboardTheme.Ascii &&
       Appearance.Restore(3, true, 60).Theme == DashboardTheme.Winter &&
-      Appearance.Restore(4, true, 60).Theme == DashboardTheme.Horizon, "Saved theme IDs survive upgrades");
-foreach (var theme in new[] { DashboardTheme.Radar, DashboardTheme.Ascii, DashboardTheme.Winter, DashboardTheme.Horizon })
+      Appearance.Restore(4, true, 60).Theme == DashboardTheme.Horizon &&
+      Appearance.Restore(5, true, 60).Theme == DashboardTheme.Spring &&
+      Appearance.Restore(6, true, 60).Theme == DashboardTheme.Summer &&
+      Appearance.Restore(7, true, 60).Theme == DashboardTheme.Autumn, "Saved theme IDs survive upgrades");
+var seasonal = Appearance.Restore(8, false, 55);
+Check(seasonal.Theme == DashboardTheme.Seasonal, "Restore the calendar choice even with animation off");
+var months = new[] { DashboardTheme.Winter, DashboardTheme.Winter, DashboardTheme.Spring, DashboardTheme.Spring,
+    DashboardTheme.Spring, DashboardTheme.Summer, DashboardTheme.Summer, DashboardTheme.Summer,
+    DashboardTheme.Autumn, DashboardTheme.Autumn, DashboardTheme.Autumn, DashboardTheme.Winter };
+for (int month = 1; month <= 12; month++)
+{
+    var first = new DateTime(2028, month, 1);
+    Check(seasonal.ThemeOn(first) == months[month - 1] && seasonal.ThemeOn(first.AddTicks(-1)) == months[(month + 10) % 12],
+        $"Local season boundary for month {month}");
+}
+var manual = Appearance.Restore((int)DashboardTheme.Classic, seasonal.Motion, seasonal.Strength);
+Check(manual.ThemeOn(new DateTime(2028, 3, 1)) == DashboardTheme.Classic &&
+      manual.ThemeOn(new DateTime(2028, 12, 1)) == DashboardTheme.Classic, "Manual choice overrides the calendar");
+foreach (var theme in Enum.GetValues<DashboardTheme>())
 {
     var style = Appearance.Restore((int)theme, true, 0);
     Check(style.Theme == theme && style.Strength == 10 && style.Animate(true, false, true, false), "Restore active theme");

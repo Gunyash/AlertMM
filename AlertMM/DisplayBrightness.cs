@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using AlertMM.Core;
 
 namespace AlertMM;
 
@@ -19,12 +20,13 @@ internal sealed class DisplayBrightness
     private readonly Func<int> _restoreBrightness;
 
     internal DisplayBrightness(int initialBrightness, int minimum, int maximum, string targetDescription,
-        Func<int, int> setBrightness, Func<int>? restoreBrightness = null)
+        Func<int, int> setBrightness, QuickBrightness quick, Func<int>? restoreBrightness = null)
     {
         InitialBrightness = initialBrightness;
         Minimum = minimum;
         Maximum = maximum;
         TargetDescription = targetDescription;
+        Quick = quick;
         _setBrightness = setBrightness;
         _restoreBrightness = restoreBrightness ?? (() => setBrightness(initialBrightness));
     }
@@ -33,6 +35,7 @@ internal sealed class DisplayBrightness
     public int Minimum { get; }
     public int Maximum { get; }
     public string TargetDescription { get; }
+    public QuickBrightness Quick { get; }
 
     public static DisplayBrightness? Find()
     {
@@ -71,8 +74,9 @@ internal sealed class DisplayBrightness
                 }
 
                 int brightness = Convert.ToInt32((object)monitor.Properties_.Item("CurrentBrightness").Value);
-                return new DisplayBrightness(brightness, levels[0], levels[^1], "Встроенный экран",
-                    percent => SetBuiltInBrightness(instanceName, levels, percent));
+                int Set(int percent) => SetBuiltInBrightness(instanceName, levels, percent);
+                return new DisplayBrightness(brightness, levels[0], levels[^1], "Встроенный экран", Set,
+                    new QuickBrightness((uint)levels[0], () => ReadBuiltInBrightness(instanceName), level => Set((int)level)));
             }
 
             return null;
@@ -81,6 +85,16 @@ internal sealed class DisplayBrightness
         {
             return null;
         }
+    }
+
+    private static (uint, int) ReadBuiltInBrightness(string instanceName)
+    {
+        dynamic? monitor = FindActiveInstance(Connect(), ReadQuery, instanceName);
+        object? value = monitor?.Properties_.Item("CurrentBrightness").Value;
+        int percent = value is null ? -1 : Convert.ToInt32(value);
+        if (percent is < 0 or > 100)
+            throw new InvalidOperationException("Не удалось прочитать текущую яркость экрана.");
+        return ((uint)percent, percent);
     }
 
     private static int SetBuiltInBrightness(string instanceName, int[] levels, int percent)

@@ -13,11 +13,12 @@
             <Style x:Key="TabStyle" TargetType="SelectorBarItem">
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
                 <Setter Property="FocusVisualMargin" Value="-2" />
+                <Setter Property="Padding" Value="16,8" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="SelectorBarItem">
-                            <Grid x:Name="PART_ContainerRoot" CornerRadius="7" Padding="15,6" Background="Transparent">
+                            <Grid x:Name="PART_ContainerRoot" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="Transparent">
                                 <Grid.BackgroundTransition>
                                     <BrushTransition Duration="0:0:0.16" />
                                 </Grid.BackgroundTransition>
@@ -79,29 +80,40 @@
         </Grid.Resources>
         <Canvas x:Name="Sky" Grid.RowSpan="4" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
         <Grid x:Name="DashboardTitleBar" Height="36" Background="{ThemeResource DashboardBackground}">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="24,0,0,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="24,0,0,0" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xEA8F;" FontSize="16" Foreground="{ThemeResource DashboardAccent}" AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock Text="AlertMM" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock x:Name="AppVersionText" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource DashboardMuted}" />
             </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Padding="24,4,24,8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DashboardLine}">
+        <Grid x:Name="HeaderBar" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto"
+              Padding="24,8,24,12" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DashboardLine}">
             <Border Background="{ThemeResource DashboardPanel}" BorderBrush="{ThemeResource DashboardLine}" BorderThickness="1"
-                    Padding="3" CornerRadius="11" VerticalAlignment="Center">
+                    Padding="4" CornerRadius="12" VerticalAlignment="Center">
                 <SelectorBar x:Name="MainTabs" AutomationProperties.Name="Разделы AlertMM">
                     <SelectorBarItem x:Name="OverviewTab" Text="Обзор" Style="{StaticResource TabStyle}" />
-                    <SelectorBarItem x:Name="JournalTab" Text="Журнал" Style="{StaticResource TabStyle}" />
+                    <SelectorBarItem x:Name="JournalTab" Margin="8,0" Text="Журнал" Style="{StaticResource TabStyle}" />
                     <SelectorBarItem x:Name="SettingsTab" Text="Настройки" Style="{StaticResource TabStyle}" />
                 </SelectorBar>
             </Border>
             <Canvas x:Name="TraceBand" Grid.Column="1" Margin="20,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
-            <Button x:Name="TestButton" Grid.Column="2" Click="OnTestClick" IsEnabled="False" CornerRadius="8"
-                    AutomationProperties.Name="Проверить тревогу" ToolTipService.ToolTip="Проверить тревогу">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xEA8F;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock x:Name="TestButtonText" Text="Проверить тревогу" />
-                </StackPanel>
-            </Button>
+            <StackPanel x:Name="HeaderActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="QuickBrightnessButton" Click="OnQuickBrightnessClick" IsEnabled="False" MinHeight="36"
+                        Visibility="{x:Bind OverviewPage.Visibility, Mode=OneWay}"
+                        AutomationProperties.Name="Уменьшить яркость до минимума" ToolTipService.ToolTip="Уменьшить яркость до минимума">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="QuickBrightnessIcon" Glyph="&#xE706;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="QuickBrightnessText" Text="Затемнить" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TestButton" Click="OnTestClick" IsEnabled="False" MinHeight="36"
+                        AutomationProperties.Name="Проверить тревогу" ToolTipService.ToolTip="Проверить тревогу">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xEA8F;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="TestButtonText" Text="Проверить тревогу" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
         <ScrollViewer x:Name="OverviewPage" Grid.Row="2" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Margin="24,16" MaxWidth="1560">
@@ -225,9 +237,13 @@
                                 <ComboBoxItem Content="ASCII" />
                                 <ComboBoxItem Content="Зима" />
                                 <ComboBoxItem Content="Horizon" />
+                                <ComboBoxItem Content="Весна" />
+                                <ComboBoxItem Content="Лето" />
+                                <ComboBoxItem Content="Осень" />
+                                <ComboBoxItem Content="По сезону" ToolTipService.ToolTip="Тема меняется по календарю. Выберите любую другую тему, чтобы отключить автоматическую смену." />
                             </ComboBox>
                             <ToggleSwitch x:Name="MotionSwitch" OnContent="Анимация" OffContent="Анимация"
-                                          AutomationProperties.Name="Анимация фона" />
+                                          AutomationProperties.Name="Анимация фона и верхней панели" />
                         </StackPanel>
                         <Grid x:Name="StrengthRow" Grid.Column="1" MaxWidth="400" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                             <TextBlock Text="Интенсивность" VerticalAlignment="Center"/>
@@ -314,6 +330,16 @@
                             </StackPanel>
                             <TextBlock x:Name="BrightnessNote" Text="Определяем яркость экрана…" TextWrapping="Wrap"
                                        Foreground="{ThemeResource DashboardMuted}" />
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0" ColumnSpacing="12">
+                                <CheckBox x:Name="AlarmBrightnessBox" IsEnabled="False">
+                                    <TextBlock Text="Повышать яркость при тревоге" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <TextBlock x:Name="AlarmBrightnessValue" Grid.Column="1" Text="80%" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource DashboardAccent}" />
+                            </Grid>
+                            <Slider x:Name="AlarmBrightnessSlider" Minimum="1" Maximum="100" Value="80" StepFrequency="1"
+                                    IsEnabled="False" AutomationProperties.Name="Яркость при тревоге, проценты"
+                                    ToolTipService.ToolTip="Если экран уже ярче, яркость не изменится. После подтверждения вернётся прежний уровень." />
                         </StackPanel>
                     </Border>
                 </Grid>

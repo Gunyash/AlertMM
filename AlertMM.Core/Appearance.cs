@@ -1,12 +1,21 @@
 namespace AlertMM.Core;
 
-public enum DashboardTheme { Classic, Radar, Ascii, Winter, Horizon }
+public enum DashboardTheme { Classic, Radar, Ascii, Winter, Horizon, Spring, Summer, Autumn, Seasonal }
 
 public readonly record struct Appearance(DashboardTheme Theme, bool Motion, int Strength)
 {
     public static Appearance Restore(object? theme, object? motion, object? strength) =>
         new(theme is int n && Enum.IsDefined((DashboardTheme)n) ? (DashboardTheme)n : DashboardTheme.Classic,
             motion is not false, strength is int value ? Math.Clamp(value, 10, 100) : 60);
+
+    // Keep the saved choice separate from the theme currently on screen.
+    public DashboardTheme ThemeOn(DateTime localDate) => Theme != DashboardTheme.Seasonal ? Theme : localDate.Month switch
+    {
+        3 or 4 or 5 => DashboardTheme.Spring,
+        6 or 7 or 8 => DashboardTheme.Summer,
+        9 or 10 or 11 => DashboardTheme.Autumn,
+        _ => DashboardTheme.Winter
+    };
 
     public static (int Columns, int Rows) AsciiGrid(double width, double height)
     {
@@ -25,5 +34,5 @@ public readonly record struct Appearance(DashboardTheme Theme, bool Motion, int 
     }
 
     public bool Animate(bool visible, bool minimized, bool systemMotion, bool highContrast) =>
-        Theme != DashboardTheme.Classic && Motion && visible && !minimized && systemMotion && !highContrast;
+        Motion && visible && !minimized && systemMotion && !highContrast;
 }

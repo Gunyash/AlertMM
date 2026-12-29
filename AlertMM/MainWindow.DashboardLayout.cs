@@ -40,11 +40,18 @@ public sealed partial class MainWindow
         Grid.SetColumn(StrengthRow, compact ? 0 : 1);
         Grid.SetRow(StrengthRow, compact ? 1 : 0);
         Grid.SetColumnSpan(StrengthRow, compact ? 2 : 1);
-        AppearanceRow.RowSpacing = compact && StrengthRow.Visibility == Visibility.Visible ? 4 : 0;
+        AppearanceRow.RowSpacing = compact ? 4 : 0;
         ConfigActions.Orientation = width >= 720 ? Orientation.Horizontal : Orientation.Vertical;
         ToolActions.Orientation = width >= 540 ? Orientation.Horizontal : Orientation.Vertical;
         BrightnessActions.Orientation = (wide ? width / 2 : width) >= 432 ? Orientation.Horizontal : Orientation.Vertical;
         JournalActions.Orientation = width >= 580 ? Orientation.Horizontal : Orientation.Vertical;
-        TestButtonText.Visibility = width >= 620 ? Visibility.Visible : Visibility.Collapsed;
+        bool wrap = width < 464;
+        Grid.SetRow(HeaderActions, wrap ? 1 : 0);
+        Grid.SetColumn(HeaderActions, wrap ? 0 : 2);
+        Grid.SetColumnSpan(HeaderActions, wrap ? 3 : 1);
+        HeaderBar.RowSpacing = wrap ? 8 : 0;
+        HeaderBar.Padding = new Thickness(wrap ? 12 : 24, 8, wrap ? 12 : 24, 12);
+        QuickBrightnessText.Visibility = width >= 768 || (wrap && width >= 380) ? Visibility.Visible : Visibility.Collapsed;
+        TestButtonText.Visibility = width >= 648 || wrap ? Visibility.Visible : Visibility.Collapsed;
     }
 }

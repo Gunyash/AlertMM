@@ -314,10 +314,12 @@ public sealed partial class MainWindow : Window
         {
             _sound.Stop();
             _alarmWindow = null;
+            SetAlarmBrightness(false);
             window.Dismiss();
             Log("INFO", "alarm.ack", $"Подтверждено тревог: {window.AlertCount}.");
         };
         window.ShowAlarm(alarm.Title, alarm.Message);
+        SetAlarmBrightness(true);
         UpdateSoundState();
         _sound.Start(_monitor.Config!.SoundPath);
         return RecordAlarmEvent(alarm, JournalEntryKind.AlarmStarted);
@@ -387,6 +389,7 @@ public sealed partial class MainWindow : Window
         _trayIcon?.Dispose();
         _configReloadNoticeTimer?.Stop();
         _brightnessTimer?.Stop();
+        RestoreAlarmBrightnessOnExit();
         StopSiteMonitor();
         _ = StopTelegramAsync();
         _soundWatch?.Stop();

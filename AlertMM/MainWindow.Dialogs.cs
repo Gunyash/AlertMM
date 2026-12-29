@@ -16,34 +16,67 @@ public sealed partial class MainWindow
             Header = "Адрес сервера Mattermost", PlaceholderText = "https://chat.example.org",
             Text = config.SiteMonitor.Url, IsSpellCheckEnabled = false, IsTextPredictionEnabled = false
         };
-        var mode = new ComboBox
+        static TextBlock Hint(string text) => new()
         {
-            Header = "Уведомления Firefox, Chrome и Edge", HorizontalAlignment = HorizontalAlignment.Stretch,
-            Items = { "Домен из адреса сервера", "Отдельный список доменов", "Не принимать из браузеров" },
-            SelectedIndex = config.UsesSiteHost ? 0 : config.HasWebHosts ? 1 : 2
+            Text = text, TextWrapping = TextWrapping.Wrap,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DashboardMuted"]
         };
+        static RadioButton Option(string title, string explanation, bool selected)
+        {
+            var option = new RadioButton
+            {
+                GroupName = "MattermostWeb", IsChecked = selected, HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel
+                {
+                    Spacing = 4, Children =
+                    {
+                        new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                        Hint(explanation)
+                    }
+                }
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(option, title);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(option, explanation);
+            return option;
+        }
+
+        var automatic = Option("Домен из адреса сервера",
+            "Только уведомления с домена сервера. Измените адрес выше, и фильтр обновится. Без адреса уведомления браузеров отключены.",
+            config.UsesSiteHost);
+        var separate = Option("Отдельный список доменов",
+            "Укажите один или несколько сайтов. Список работает даже без адреса сервера и не меняется при его смене.",
+            !config.UsesSiteHost && config.HasWebHosts);
+        var disabled = Option("Не принимать из браузеров",
+            "Из источников Mattermost останется только приложение для Windows. Проверка сайта продолжит работать, если она включена.",
+            !config.UsesSiteHost && !config.HasWebHosts);
         var hosts = new TextBox
         {
-            Header = "Домены через запятую", PlaceholderText = "chat.example.org, team.example.org",
-            Text = string.Join(", ", config.WebHosts), IsSpellCheckEnabled = false,
-            Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed
+            Header = "Домены через запятую, без https://, порта и пути", PlaceholderText = "chat.example.org, team.example.org",
+            Text = string.Join(", ", config.WebHosts), IsSpellCheckEnabled = false, Margin = new Thickness(28, 0, 0, 0),
+            Visibility = separate.IsChecked == true ? Visibility.Visible : Visibility.Collapsed
         };
-        mode.SelectionChanged += (_, _) => hosts.Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         var error = new TextBlock
         {
             Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["WarningAccent"],
             Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap
         };
+        separate.Checked += (_, _) => hosts.Visibility = Visibility.Visible;
+        separate.Unchecked += (_, _) => hosts.Visibility = Visibility.Collapsed;
+        foreach (var option in new[] { automatic, separate, disabled })
+            option.Checked += (_, _) => error.Visibility = Visibility.Collapsed;
+        address.TextChanged += (_, _) => error.Visibility = Visibility.Collapsed;
+        hosts.TextChanged += (_, _) => error.Visibility = Visibility.Collapsed;
+
         var dialog = CreateDialog("Настройки Mattermost", new StackPanel
         {
             Spacing = 12, Children =
             {
                 address,
-                new TextBlock { Text = "Можно ввести только домен — добавим https://. Для Mattermost Desktop адрес не нужен.",
-                    TextWrapping = TextWrapping.Wrap },
-                mode, hosts,
-                new TextBlock { Text = "На вкладке «Обзор» сообщения и проверка доступности включаются отдельно.",
-                    TextWrapping = TextWrapping.Wrap },
+                Hint("Адрес нужен для проверки доступности сайта. Для домена без протокола используем HTTPS. Для Mattermost Desktop поле можно оставить пустым."),
+                new TextBlock { Text = "Уведомления Firefox, Chrome и Edge", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap },
+                automatic, separate, hosts, disabled,
+                Hint("На вкладке «Обзор» переключатель «Сообщения Mattermost» отвечает за уведомления, а «Доступность Mattermost» — за проверку сайта."),
                 error
             }
         });
@@ -53,13 +86,10 @@ public sealed partial class MainWindow
         {
             try
             {
-                string[]? domains = mode.SelectedIndex switch
-                {
-                    0 => null,
-                    1 => hosts.Text.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-                    _ => []
-                };
-                if (mode.SelectedIndex == 1 && domains is { Length: 0 })
+                string[]? domains = automatic.IsChecked == true ? null : separate.IsChecked == true
+                    ? hosts.Text.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    : [];
+                if (separate.IsChecked == true && domains is { Length: 0 })
                     throw new InvalidDataException("Введите хотя бы один домен без схемы и пути.");
                 var updated = MonitorConfig.SaveMattermost(_defaultConfigPath, address.Text, domains,
                     AppContext.BaseDirectory, _externalRulesPath);

@@ -19,6 +19,8 @@ public sealed partial class MainWindow
     private readonly AccessibilitySettings _access = new();
     private readonly SolidColorBrush _ink = new();
     private Appearance _look;
+    private DashboardTheme _theme;
+    private readonly DispatcherTimer _seasonTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private double _time, _pulse = -2;
     private readonly List<(FrameworkElement Node, double X, double Y, double Depth)> _stars = [];
     private Ellipse? _echo;
@@ -47,6 +49,7 @@ public sealed partial class MainWindow
         Sky.SizeChanged += (_, _) => BuildScene();
         TraceBand.SizeChanged += (_, _) => BuildBand();
         _frames.Tick += OnFrame;
+        _seasonTimer.Tick += CheckSeason;
         AppWindow.Changed += OnDisplayChanged;
         Root.ActualThemeChanged += OnSystemThemeChanged;
         Activated += CheckMotionSettings;
@@ -57,6 +60,8 @@ public sealed partial class MainWindow
     {
         _frames.Stop();
         _frames.Tick -= OnFrame;
+        _seasonTimer.Stop();
+        _seasonTimer.Tick -= CheckSeason;
         AppWindow.Changed -= OnDisplayChanged;
         Root.ActualThemeChanged -= OnSystemThemeChanged;
         Activated -= CheckMotionSettings;
@@ -94,36 +99,51 @@ public sealed partial class MainWindow
     private void CheckMotionSettings(object sender, WindowActivatedEventArgs args)
     {
         if (_contrast != _access.HighContrast || _systemMotion != _ui.AnimationsEnabled) ApplyAppearance();
+        else CheckSeason(sender, args);
+    }
+
+    private void CheckSeason(object? sender, object args)
+    {
+        if (!_closed && _theme != _look.ThemeOn(DateTime.Now)) ApplyAppearance();
     }
 
     private void ApplyAppearance()
     {
         if (_closed) return;
-        var (background, panel, accent, tab) = _look.Theme switch
+        _theme = _look.ThemeOn(DateTime.Now);
+        if (_look.Theme == DashboardTheme.Seasonal) _seasonTimer.Start();
+        else _seasonTimer.Stop();
+        var (background, panel, accent, tab) = _theme switch
         {
             DashboardTheme.Radar => (0x0B1519, 0x16282E, 0x63E1CD, 0x185550),
             DashboardTheme.Ascii => (0x101510, 0x1C261E, 0xBCED8C, 0x385134),
             DashboardTheme.Winter => (0x0C1426, 0x1A2942, 0xACDFFF, 0x325777),
             DashboardTheme.Horizon => (0x0B0B20, 0x171731, 0xCCC4FF, 0x5947D5),
+            DashboardTheme.Spring => (0x1B1420, 0x302030, 0xFFBCD5, 0x80425F),
+            DashboardTheme.Summer => (0x081C21, 0x113135, 0xA6EBC9, 0x216054),
+            DashboardTheme.Autumn => (0x201512, 0x35231D, 0xFFC08B, 0x80432B),
             _ => (0x14181E, 0x1E242C, 0x91CAFF, 0x344960)
         };
-        bool classic = _look.Theme == DashboardTheme.Classic;
+        bool classic = _theme == DashboardTheme.Classic;
         bool contrast = _contrast = _access.HighContrast;
         _systemMotion = _ui.AnimationsEnabled;
-        StrengthRow.Visibility = classic ? Visibility.Collapsed : Visibility.Visible;
         Strength.IsEnabled = !contrast;
-        MotionSwitch.IsEnabled = !classic && !contrast && _ui.AnimationsEnabled;
+        MotionSwitch.IsEnabled = !contrast && _systemMotion;
         StrengthLabel.Text = $"{_look.Strength} %";
         var resources = (ResourceDictionary)Application.Current.Resources.ThemeDictionaries["Default"];
-        bool horizon = _look.Theme == DashboardTheme.Horizon;
+        bool horizon = _theme == DashboardTheme.Horizon;
         ((SolidColorBrush)resources["DashboardBackground"]).Color = Tint(background);
-        ((SolidColorBrush)resources["DashboardPanel"]).Color = Tint(panel, (byte)(classic ? 255 : horizon ? 143 : 211));
+        ((SolidColorBrush)resources["DashboardPanel"]).Color = Tint(panel, (byte)(classic ? 255 : horizon ? 143 : IsSeason ? 178 : 211));
         ((SolidColorBrush)resources["DashboardTab"]).Color = Tint(tab);
         ((SolidColorBrush)resources["DashboardActionFill"]).Color = Tint(accent);
         ((SolidColorBrush)resources["DashboardMuted"]).Color = Tint(horizon ? 0xD6D5F2 : 0xB0BDCD);
         ((SolidColorBrush)resources["DashboardLine"]).Color = classic ? Tint(0xFFFFFF, 22) : Tint(accent, 42);
         ((SolidColorBrush)resources["DashboardAccent"]).Color = _ink.Color = Tint(accent);
-        var font = new FontFamily(_look.Theme == DashboardTheme.Ascii ? "Consolas" : "Segoe UI Variable");
+        // Keep moving leaves, petals, lights and background glyphs clear of the controls.
+        bool bodyOnly = IsSeason || _theme == DashboardTheme.Ascii;
+        Grid.SetRow(Sky, bodyOnly ? 2 : 0);
+        Grid.SetRowSpan(Sky, bodyOnly ? 1 : 4);
+        var font = new FontFamily(_theme == DashboardTheme.Ascii ? "Consolas" : "Segoe UI Variable");
         LatestText.FontFamily = TelegramLatestText.FontFamily = font;
         _pulse = -2;
         BuildBand();
@@ -160,7 +180,8 @@ public sealed partial class MainWindow
 
     private static Color Tint(int rgb, byte alpha = 255) =>
         Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-    private double SkyOpacity => _look.Theme == DashboardTheme.Horizon ? .45 + Power * .55 : .16 + Power * .68;
+    private bool IsSeason => _theme is DashboardTheme.Spring or DashboardTheme.Summer or DashboardTheme.Autumn;
+    private double SkyOpacity => _theme == DashboardTheme.Horizon ? .45 + Power * .55 : .16 + Power * .68;
     private const string Glyphs = ".:;+*/01<>#";
     private double Power => _look.Strength / 100.0;
 
@@ -171,13 +192,15 @@ public sealed partial class MainWindow
         _stars.Clear();
         _echo = null;
         double w = Sky.ActualWidth, h = Sky.ActualHeight;
-        bool active = !_closed && _look.Theme != DashboardTheme.Classic && !_access.HighContrast;
+        bool active = !_closed && _theme != DashboardTheme.Classic && !_access.HighContrast;
         if (!active || w < 1 || h < 1) return;
         Sky.Clip = new RectangleGeometry { Rect = new Rect(0, 0, w, h) };
         Sky.Opacity = SkyOpacity;
         var random = new Random(2300);
-        if (_look.Theme == DashboardTheme.Horizon) BuildHorizon(w, h, random);
-        else if (_look.Theme == DashboardTheme.Radar)
+        if (_theme == DashboardTheme.Horizon) BuildHorizon(w, h, random);
+        else if (IsSeason)
+            BuildSeason(w, h, random);
+        else if (_theme == DashboardTheme.Radar)
         {
             for (int x = 0; x < w; x += 44)
                 Sky.Children.Add(new Line { X1 = x, X2 = x, Y2 = h, Stroke = _ink, Opacity = .19 });
@@ -209,7 +232,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            bool snow = _look.Theme == DashboardTheme.Winter;
+            bool snow = _theme == DashboardTheme.Winter;
             var (columns, rows) = Appearance.AsciiGrid(w, h);
             int count = snow ? (int)Math.Clamp(w * h / 4800, 55, 240) : columns * rows;
             for (int i = 0; i < count; i++)
@@ -241,8 +264,14 @@ public sealed partial class MainWindow
         }
         foreach (var (node, x, y, z) in _stars)
         {
-            var move = (TranslateTransform)node.RenderTransform;
-            if (_look.Theme == DashboardTheme.Winter)
+            var transform = node.RenderTransform;
+            if (transform is CompositeTransform drift)
+            {
+                Drift(node, drift, x, y, z, h);
+                continue;
+            }
+            var move = (TranslateTransform)transform;
+            if (_theme == DashboardTheme.Winter)
             {
                 move.X = x + Math.Sin(_time * .7 + y) * 16;
                 move.Y = (y + _time * (16 + z * 34)) % (h + 24) - 24;
